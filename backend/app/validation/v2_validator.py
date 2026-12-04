@@ -1,0 +1,1154 @@
+"""Unified V2 Candidate validator.
+
+This module is the single source of truth for Candidate evidence checks. It
+reuses V1 unit conversion, numeric parsing and MIN/TYP/MAX relation rules, and
+supports confirmed TableRowFragment evidence.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from typing import Any
+
+from app.parsing.evidence_store import EvidenceStoreError
+from app.parsing.normalization import (
+    normalize_header,
+    parse_number,
+)
+from app.schemas.candidate import ParameterCandidate
+from app.schemas.document import EvidenceRef
+from app.schemas.validation import (
+    ValidationIssue,
+    ValidationReport,
+    ValidationResult,
+    ValidationSummary,
+)
+from app.skills.loader import get_ldo_skill
+from app.skills.schema import ParameterDefinition
+from app.validation.rules import check_min_typ_max
+from app.validation.units import convert_to_base, normalize_unit
+
+
+_LDO_SKILL = get_ldo_skill()
+VALUE_TYPE_ALIASES = dict(_LDO_SKILL.value_type_aliases)
+VALUE_COLUMN_ALIASES = {
+    key: set(values)
+    for key, values in _LDO_SKILL.value_column_aliases.items()
+}
+
+VALUE_PREFIX_RE = re.compile(
+    r"^(min|typ|max|nom|nominal)\s*=\s*(.*)$",
+    re.IGNORECASE,
+)
+NUMERIC_TOKEN_RE = re.compile(r"[+-]?\d+(?:\.\d+)?")
+VARIANT_CODE_RE = re.compile(r"/\s*([A-Za-z0-9]+)")
+TOKEN_RE = re.compile(r"[a-z0-9]+")
+
+
+def normalize_comparison(value: Any) -> str:
+    """Whitespace- and symbol-insensitive comparison for controlled fields."""
+
+    text = str(value or "").lower()
+    for source, target in (
+        ("≤", "<="),
+        ("≥", ">="),
+        ("–", "-"),
+        ("−", "-"),
+        ("µ", "u"),
+        ("μ", "u"),
+        ("|", ";"),
+        ("；", ";"),
+    ):
+        text = text.replace(source, target)
+    return re.sub(r"\s+", "", text)
+
+
+def normalize_value_type(value: Any) -> str | None:
+    return VALUE_TYPE_ALIASES.get(str(value or "").strip().lower())
+
+
+def _tokens(value: Any) -> set[str]:
+    return set(TOKEN_RE.findall(str(value or "").lower()))
+
+
+def _append_issue(
+    issues: list[ValidationIssue],
+    code: str,
+    message: str,
+    severity: str = "pending",
+) -> None:
+    if any(
+        issue.code == code and issue.message == message
+        for issue in issues
+    ):
+        return
+    issues.append(
+        ValidationIssue(
+            code=code,
+            message=message,
+            severity=severity,
+        )
+    )
+
+
+def _status(issues: list[ValidationIssue]) -> str:
+    if any(issue.severity == "error" for issue in issues):
+        return "invalid"
+    if issues:
+        return "pending_review"
+    return "validated"
+
+
+def _source_text(evidence: EvidenceRef) -> str:
+    return " ".join(
+        value
+        for value in evidence.raw_fields.values()
+        if str(value or "").strip()
+    )
+
+
+class V2Validator:
+    """Validate Candidate identity, values, units, conditions and evidence."""
+
+    def __init__(self, document_index, evidence_store, *, skill=None):
+        self.document_index = document_index
+        self.evidence_store = evidence_store
+        self.skill = skill or get_ldo_skill()
+        self.skill_id = self.skill.skill_id
+        self.skill_version = self.skill.skill_version
+
+    def _definition(
+        self,
+        candidate: ParameterCandidate,
+    ) -> ParameterDefinition | None:
+        return self.skill.get_supported_parameter(
+            candidate.parameter_name
+        )
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def validate_candidates(
+        self,
+        candidates: list[ParameterCandidate],
+        *,
+        expected_parameter_name: str | None = None,
+    ) -> ValidationReport:
+        results = [
+            self.validate_candidate(
+                candidate,
+                candidate_index=index,
+                expected_parameter_name=expected_parameter_name,
+            )
+            for index, candidate in enumerate(candidates, start=1)
+        ]
+
+        summary = ValidationSummary(
+            total=len(results),
+            validated=sum(
+                result.status == "validated" for result in results
+            ),
+            correctable=sum(
+                result.status == "correctable" for result in results
+            ),
+            pending_review=sum(
+                result.status == "pending_review" for result in results
+            ),
+            invalid=sum(
+                result.status == "invalid" for result in results
+            ),
+            not_found=sum(
+                result.status == "not_found" for result in results
+            ),
+            not_disclosed=sum(
+                result.status == "not_disclosed" for result in results
+            ),
+            out_of_scope=sum(
+                result.status == "out_of_scope" for result in results
+            ),
+        )
+
+        parameter_name = (
+            expected_parameter_name
+            or (results[0].parameter_name if results else "")
+        )
+        return ValidationReport(
+            parameter_name=parameter_name,
+            results=results,
+            summary=summary,
+        )
+
+    def validate_candidate(
+        self,
+        candidate: ParameterCandidate,
+        *,
+        candidate_index: int = 1,
+        expected_parameter_name: str | None = None,
+    ) -> ValidationResult:
+        issues: list[ValidationIssue] = []
+        effective_value_type: str | None = None
+        definition = self._definition(candidate)
+        self._check_evidence_kinds(candidate, definition, issues)
+        evidence = self._select_row(candidate, issues, definition)
+
+        if evidence is not None:
+            self._check_source(candidate, evidence, issues, definition)
+            self._check_identity(
+                candidate,
+                evidence,
+                issues,
+                expected_parameter_name,
+                definition,
+            )
+            effective_value_type = self._check_value(
+                candidate,
+                evidence,
+                issues,
+            )
+            self._check_unit(candidate, evidence, issues, definition)
+            self._check_conditions(candidate, evidence, issues)
+            self._check_order(evidence, issues)
+            self._check_footnotes(candidate, evidence, issues, definition)
+            self._check_variants(candidate, evidence, issues)
+
+        error_codes = list(dict.fromkeys(
+            issue.code for issue in issues
+        ))
+        return ValidationResult(
+            candidate_index=candidate_index,
+            candidate_id=candidate.candidate_id,
+            candidate_version=candidate.candidate_version,
+            source_document_id=self.document_index.document_id,
+            parameter_name=candidate.parameter_name,
+            value_type=effective_value_type,
+            variant=candidate.variant,
+            status=_status(issues),
+            raw_value=candidate.raw_value,
+            unit=candidate.unit,
+            test_conditions=candidate.test_conditions,
+            evidence_ids=[
+                ref.evidence_id for ref in candidate.evidence_refs
+            ],
+            issues=issues,
+            error_codes=error_codes,
+        )
+
+    # ------------------------------------------------------------------
+    # Evidence source
+    # ------------------------------------------------------------------
+
+    def _check_evidence_kinds(
+        self,
+        candidate: ParameterCandidate,
+        definition: ParameterDefinition | None,
+        issues: list[ValidationIssue],
+    ) -> None:
+        if (
+            definition is None
+            or definition.enforcement.evidence != "hard"
+        ):
+            return
+        allowed = set(definition.evidence.allowed_kinds)
+        for ref in candidate.evidence_refs:
+            # A table container is not a value citation; require_table_row
+            # already rejects candidates that only point at a whole table.
+            if ref.kind != "table" and ref.kind not in allowed:
+                _append_issue(
+                    issues,
+                    "EVIDENCE_KIND_NOT_ALLOWED",
+                    f"Evidence kind is not allowed: {ref.kind}",
+                    "error",
+                )
+
+    def _select_row(
+        self,
+        candidate: ParameterCandidate,
+        issues: list[ValidationIssue],
+        definition: ParameterDefinition | None,
+    ) -> EvidenceRef | None:
+        rows = [
+            ref
+            for ref in candidate.evidence_refs
+            if ref.kind == "table_row"
+        ]
+        require_table_row = (
+            definition is None
+            or definition.enforcement.evidence != "hard"
+            or definition.evidence.require_table_row
+        )
+        if not rows:
+            if require_table_row:
+                _append_issue(
+                    issues,
+                    "NO_TABLE_ROW_EVIDENCE",
+                    "Candidate has no table_row EvidenceRef",
+                )
+            return None
+        if len(rows) > 1:
+            _append_issue(
+                issues,
+                "MULTIPLE_ROW_EVIDENCE",
+                "Candidate cites more than one table_row EvidenceRef",
+            )
+        return rows[0]
+
+    def _check_source(
+        self,
+        candidate: ParameterCandidate,
+        evidence: EvidenceRef,
+        issues: list[ValidationIssue],
+        definition: ParameterDefinition | None,
+    ) -> None:
+        if evidence.document_id != self.document_index.document_id:
+            _append_issue(
+                issues,
+                "EVIDENCE_DOCUMENT_MISMATCH",
+                "EvidenceRef belongs to a different document",
+                "error",
+            )
+
+        if evidence.table_id is None or evidence.row_index is None:
+            _append_issue(
+                issues,
+                "SOURCE_LOCATION_MISSING",
+                "EvidenceRef has no table_id/row_index",
+                "error",
+            )
+            return
+
+        table = self.document_index.get_table(evidence.table_id)
+        if table is None:
+            _append_issue(
+                issues,
+                "SOURCE_TABLE_NOT_FOUND",
+                f"Source table not found: {evidence.table_id}",
+                "error",
+            )
+            return
+
+        if evidence.page not in table.page_numbers:
+            _append_issue(
+                issues,
+                "SOURCE_PAGE_MISMATCH",
+                "Evidence page is not a page of the source table",
+                "error",
+            )
+
+        if evidence.fragment_index is not None:
+            fragment = next(
+                (
+                    item
+                    for item in table.fragments_for_row(
+                        evidence.row_index
+                    )
+                    if item.fragment_index == evidence.fragment_index
+                ),
+                None,
+            )
+            if fragment is None:
+                _append_issue(
+                    issues,
+                    "SOURCE_ROW_INVALID",
+                    "Fragment does not exist for this table row",
+                    "error",
+                )
+                return
+            expected_id = (
+                f"ev-t{evidence.table_id}-r{evidence.row_index}"
+                f"-f{evidence.fragment_index}"
+            )
+        else:
+            if not (0 <= evidence.row_index < len(table.rows)):
+                _append_issue(
+                    issues,
+                    "SOURCE_ROW_INVALID",
+                    "Evidence row_index is outside the source table",
+                    "error",
+                )
+                return
+            expected_id = (
+                f"ev-t{evidence.table_id}-r{evidence.row_index}"
+            )
+
+        if evidence.evidence_id != expected_id:
+            _append_issue(
+                issues,
+                "EVIDENCE_ID_MISMATCH",
+                "EvidenceRef evidence_id does not match its source location",
+                "error",
+            )
+
+        expected = self._expected_evidence(evidence)
+        if expected is None:
+            _append_issue(
+                issues,
+                "SOURCE_EVIDENCE_MISSING",
+                "EvidenceRef cannot be resolved from the EvidenceStore",
+                "error",
+            )
+            return
+
+        require_source_hash = (
+            definition is None
+            or definition.enforcement.evidence != "hard"
+            or definition.evidence.require_source_hash
+        )
+        if (
+            require_source_hash
+            and expected.source_hash != evidence.source_hash
+        ):
+            _append_issue(
+                issues,
+                "EVIDENCE_MISMATCH",
+                "EvidenceRef source_hash does not match the store",
+                "error",
+            )
+        if expected.raw_fields != evidence.raw_fields:
+            _append_issue(
+                issues,
+                "EVIDENCE_MISMATCH",
+                "EvidenceRef raw_fields do not match the store",
+                "error",
+            )
+        if set(expected.cell_ids) != set(evidence.cell_ids):
+            _append_issue(
+                issues,
+                "EVIDENCE_MISMATCH",
+                "EvidenceRef cell_ids do not match the store",
+                "error",
+            )
+        if expected.parameter_name != evidence.parameter_name:
+            _append_issue(
+                issues,
+                "EVIDENCE_MISMATCH",
+                "EvidenceRef parameter_name does not match the store",
+                "error",
+            )
+        if expected.raw_unit != evidence.raw_unit:
+            _append_issue(
+                issues,
+                "EVIDENCE_MISMATCH",
+                "EvidenceRef raw_unit does not match the store",
+                "error",
+            )
+        if expected.test_conditions != evidence.test_conditions:
+            _append_issue(
+                issues,
+                "EVIDENCE_MISMATCH",
+                "EvidenceRef test_conditions do not match the store",
+                "error",
+            )
+
+    def _expected_evidence(
+        self,
+        evidence: EvidenceRef,
+    ) -> EvidenceRef | None:
+        if evidence.kind == "footnote":
+            try:
+                return self.evidence_store.get(evidence.evidence_id)
+            except EvidenceStoreError:
+                return None
+
+        if evidence.table_id is None or evidence.row_index is None:
+            return None
+
+        if evidence.fragment_index is not None:
+            evidence_id = (
+                f"ev-t{evidence.table_id}-r{evidence.row_index}"
+                f"-f{evidence.fragment_index}"
+            )
+        else:
+            evidence_id = evidence.evidence_id
+
+        try:
+            return self.evidence_store.get(evidence_id)
+        except EvidenceStoreError:
+            return self.evidence_store.physical_row_evidence(
+                evidence.table_id,
+                evidence.row_index,
+            )
+
+    # ------------------------------------------------------------------
+    # Identity
+    # ------------------------------------------------------------------
+
+    def _check_identity(
+        self,
+        candidate: ParameterCandidate,
+        evidence: EvidenceRef,
+        issues: list[ValidationIssue],
+        expected_parameter_name: str | None,
+        definition: ParameterDefinition | None,
+    ) -> None:
+        if not str(candidate.parameter_name or "").strip():
+            _append_issue(
+                issues,
+                "PARAMETER_NAME_MISSING",
+                "Candidate parameter_name is empty",
+                "error",
+            )
+            return
+
+        if (
+            expected_parameter_name
+            and candidate.parameter_name != expected_parameter_name
+        ):
+            _append_issue(
+                issues,
+                "PARAMETER_NAME_MISMATCH",
+                "Candidate parameter_name differs from the requested parameter",
+                "error",
+            )
+
+        if definition is None:
+            resolution = self.skill.resolve_identity(
+                candidate.parameter_name
+            )
+            if resolution.status == "ambiguous":
+                _append_issue(
+                    issues,
+                    "PARAMETER_IDENTITY_AMBIGUOUS",
+                    "Ambiguous parameter identity is not mapped",
+                    "error",
+                )
+            else:
+                _append_issue(
+                    issues,
+                    "PARAMETER_IDENTITY_NOT_SUPPORTED",
+                    "Parameter identity is not supported by the Skill",
+                    "error",
+                )
+
+        requested = _tokens(candidate.parameter_name)
+        row_parameter = _tokens(
+            re.sub(r"\(\d+\)", " ", evidence.parameter_name or "")
+        )
+        if requested and not requested.issubset(row_parameter):
+            _append_issue(
+                issues,
+                "PARAMETER_ROW_MISMATCH",
+                "Candidate parameter is not the parameter in the source row",
+                "error",
+            )
+
+    # ------------------------------------------------------------------
+    # Value and value_type
+    # ------------------------------------------------------------------
+
+    def _available_value_types(
+        self,
+        evidence: EvidenceRef,
+    ) -> tuple[dict[str, str], set[str]]:
+        return available_value_fields(evidence)
+
+    def _check_value(
+        self,
+        candidate: ParameterCandidate,
+        evidence: EvidenceRef,
+        issues: list[ValidationIssue],
+    ) -> str | None:
+        available, ambiguous = self._available_value_types(evidence)
+        raw_text = str(candidate.raw_value or "").strip()
+        prefix = VALUE_PREFIX_RE.match(raw_text)
+        prefix_type = (
+            normalize_value_type(prefix.group(1))
+            if prefix
+            else None
+        )
+
+        if candidate.value_type:
+            value_type = normalize_value_type(candidate.value_type)
+            if value_type is None:
+                _append_issue(
+                    issues,
+                    "VALUE_TYPE_INVALID",
+                    "value_type must be min, typ, max or nominal",
+                    "error",
+                )
+                return None
+        elif prefix_type is not None:
+            # Legacy compatibility: an explicit MAX= prefix is a value field
+            # marker, not a raw_name inference.
+            value_type = prefix_type
+        else:
+            if len(available) == 1:
+                value_type = next(iter(available))
+            elif len(available) > 1 or ambiguous:
+                _append_issue(
+                    issues,
+                    "VALUE_TYPE_AMBIGUOUS",
+                    "Multiple MIN/TYP/MAX fields and no value_type",
+                )
+                return None
+            else:
+                _append_issue(
+                    issues,
+                    "VALUE_TYPE_MISSING",
+                    "No MIN/TYP/MAX field and no value_type",
+                )
+                return None
+
+        if value_type in ambiguous:
+            _append_issue(
+                issues,
+                "VALUE_COLUMN_AMBIGUOUS",
+                "More than one source column matches value_type",
+            )
+            return value_type
+
+        if prefix:
+            if prefix_type != value_type:
+                _append_issue(
+                    issues,
+                    "VALUE_TYPE_MISMATCH",
+                    "raw_value prefix does not match value_type",
+                    "error",
+                )
+            raw_text = prefix.group(2).strip()
+
+        if len(NUMERIC_TOKEN_RE.findall(raw_text)) > 1:
+            _append_issue(
+                issues,
+                "VALUE_AMBIGUOUS",
+                "raw_value contains more than one number",
+            )
+            return value_type
+
+        value = parse_number(raw_text)
+        if value is None:
+            _append_issue(
+                issues,
+                "VALUE_NOT_NUMERIC",
+                "raw_value is not a single number",
+                "error",
+            )
+            return value_type
+
+        source_text = available.get(value_type)
+        if source_text is None:
+            _append_issue(
+                issues,
+                "VALUE_FIELD_MISSING",
+                "Source row has no usable value for value_type",
+            )
+            return value_type
+
+        source_value = parse_number(source_text)
+        if source_value is None:
+            _append_issue(
+                issues,
+                "SOURCE_VALUE_NOT_SINGLE",
+                "Source value for value_type is not a single number",
+            )
+            return value_type
+
+        if value != source_value:
+            other_match = any(
+                other_type != value_type
+                and parse_number(other_text) == value
+                for other_type, other_text in available.items()
+            )
+            if other_match:
+                _append_issue(
+                    issues,
+                    "VALUE_TYPE_MISMATCH",
+                    "raw_value belongs to a different MIN/TYP/MAX field",
+                    "error",
+                )
+            else:
+                _append_issue(
+                    issues,
+                    "VALUE_NOT_IN_EVIDENCE",
+                    "raw_value does not match the cited source field",
+                    "error",
+                )
+
+        return value_type
+
+    def _check_unit(
+        self,
+        candidate: ParameterCandidate,
+        evidence: EvidenceRef,
+        issues: list[ValidationIssue],
+        definition: ParameterDefinition | None,
+    ) -> None:
+        candidate_unit = (
+            normalize_unit(candidate.unit)
+            if candidate.unit
+            else ""
+        )
+        source_unit = (
+            normalize_unit(evidence.raw_unit)
+            if evidence.raw_unit
+            else ""
+        )
+
+        if candidate_unit and not source_unit:
+            _append_issue(
+                issues,
+                "UNIT_NOT_IN_EVIDENCE",
+                "Candidate unit is not present in the source row",
+            )
+        elif candidate_unit and source_unit:
+            if candidate_unit != source_unit:
+                _append_issue(
+                    issues,
+                    "UNIT_MISMATCH",
+                    "Candidate unit differs from the source unit",
+                    "error",
+                )
+        elif not candidate_unit and source_unit:
+            _append_issue(
+                issues,
+                "UNIT_MISSING",
+                "Candidate unit is missing",
+            )
+
+        unit = candidate_unit or source_unit
+        if unit:
+            try:
+                normalized = convert_to_base(1.0, unit)
+            except ValueError:
+                _append_issue(
+                    issues,
+                    "UNIT_UNSUPPORTED",
+                    f"Unsupported unit: {unit}",
+                )
+                normalized = None
+
+            if (
+                normalized is not None
+                and definition is not None
+                and definition.enforcement.unit == "hard"
+            ):
+                allowed = {
+                    normalize_unit(allowed_unit)
+                    for allowed_unit in definition.unit.allowed_units
+                }
+                if unit not in allowed:
+                    _append_issue(
+                        issues,
+                        "UNIT_NOT_ALLOWED",
+                        f"Unit {unit} is not allowed for "
+                        f"{definition.name}",
+                        "error",
+                    )
+                if normalized.dimension != definition.unit.dimension:
+                    _append_issue(
+                        issues,
+                        "UNIT_DIMENSION_MISMATCH",
+                        f"Unit {unit} has dimension "
+                        f"{normalized.dimension}, expected "
+                        f"{definition.unit.dimension}",
+                        "error",
+                    )
+
+    # ------------------------------------------------------------------
+    # Conditions
+    # ------------------------------------------------------------------
+
+    def _check_conditions(
+        self,
+        candidate: ParameterCandidate,
+        evidence: EvidenceRef,
+        issues: list[ValidationIssue],
+    ) -> None:
+        candidate_conditions = (
+            normalize_comparison(candidate.test_conditions)
+            if candidate.test_conditions
+            else ""
+        )
+        source_conditions = normalize_comparison(
+            evidence.test_conditions or ""
+        )
+
+        if candidate_conditions and not source_conditions:
+            _append_issue(
+                issues,
+                "CONDITION_NOT_IN_EVIDENCE",
+                "Candidate conditions are not present in the source row",
+            )
+        elif candidate_conditions and source_conditions:
+            if candidate_conditions == source_conditions:
+                return
+            if candidate_conditions in source_conditions:
+                _append_issue(
+                    issues,
+                    "CONDITION_PARTIAL",
+                    "Candidate conditions are only a partial source condition",
+                )
+            else:
+                _append_issue(
+                    issues,
+                    "CONDITION_NOT_IN_EVIDENCE",
+                    "Candidate conditions do not match the source row",
+                )
+        elif not candidate_conditions and source_conditions:
+            _append_issue(
+                issues,
+                "CONDITION_MISSING",
+                "Candidate test_conditions is missing",
+            )
+
+    # ------------------------------------------------------------------
+    # MIN/TYP/MAX relation
+    # ------------------------------------------------------------------
+
+    def _check_order(
+        self,
+        evidence: EvidenceRef,
+        issues: list[ValidationIssue],
+    ) -> None:
+        available, _ = self._available_value_types(evidence)
+        params = []
+        for value_type in ("min", "typ", "max"):
+            source_text = available.get(value_type)
+            if not source_text:
+                continue
+            value = parse_number(source_text)
+            if value is None:
+                continue
+            params.append({
+                "name": evidence.parameter_name or "",
+                "test_conditions": evidence.test_conditions or "",
+                "value_type": value_type,
+                "value": float(value),
+                "unit": evidence.raw_unit or "",
+                "evidence": {
+                    "table_id": evidence.table_id,
+                    "row_index": evidence.row_index,
+                    "source_text": evidence.text,
+                },
+            })
+
+        if len(params) < 2:
+            return
+
+        relation_errors = check_min_typ_max(params)
+        if not relation_errors:
+            return
+
+        messages = sorted({
+            message
+            for group in relation_errors.values()
+            for message in group
+        })
+        _append_issue(
+            issues,
+            "MIN_TYP_MAX_ORDER",
+            "; ".join(messages) or "MIN/TYP/MAX order is invalid",
+            "error",
+        )
+
+    # ------------------------------------------------------------------
+    # Footnotes
+    # ------------------------------------------------------------------
+
+    def _check_footnotes(
+        self,
+        candidate: ParameterCandidate,
+        evidence: EvidenceRef,
+        issues: list[ValidationIssue],
+        definition: ParameterDefinition | None,
+    ) -> None:
+        if (
+            definition is not None
+            and definition.enforcement.evidence == "hard"
+            and not definition.evidence.require_footnote_when_marker
+        ):
+            return
+        markers = re.findall(
+            r"\((\d+)\)",
+            evidence.parameter_name or "",
+        )
+        if not markers:
+            return
+
+        footnotes = [
+            ref
+            for ref in candidate.evidence_refs
+            if ref.kind == "footnote"
+        ]
+        for marker in sorted({f"({number})" for number in markers}):
+            matching = [
+                ref
+                for ref in footnotes
+                if normalize_comparison(ref.text).startswith(
+                    normalize_comparison(marker)
+                )
+            ]
+            if not matching:
+                _append_issue(
+                    issues,
+                    f"FOOTNOTE_MISSING:{marker}",
+                    f"Footnote {marker} is not cited",
+                )
+                continue
+
+            for ref in matching:
+                if (
+                    evidence.table_id is not None
+                    and evidence.table_id not in ref.table_ids
+                ):
+                    _append_issue(
+                        issues,
+                        f"FOOTNOTE_TABLE_MISMATCH:{marker}",
+                        f"Footnote {marker} is not bound to the source table",
+                    )
+                expected = self._expected_evidence(ref)
+                if expected is None:
+                    _append_issue(
+                        issues,
+                        f"FOOTNOTE_SOURCE_INVALID:{marker}",
+                        f"Footnote {marker} cannot be resolved",
+                    )
+                elif expected.source_hash != ref.source_hash:
+                    _append_issue(
+                        issues,
+                        f"FOOTNOTE_SOURCE_INVALID:{marker}",
+                        f"Footnote {marker} source_hash does not match the store",
+                        "error",
+                    )
+
+    # ------------------------------------------------------------------
+    # Variants
+    # ------------------------------------------------------------------
+
+    def _check_variants(
+        self,
+        candidate: ParameterCandidate,
+        evidence: EvidenceRef,
+        issues: list[ValidationIssue],
+    ) -> None:
+        known = list(self.document_index.variants or [])
+        if not known:
+            return
+
+        if candidate.variant:
+            if not self._variant_is_known(candidate.variant, known):
+                _append_issue(
+                    issues,
+                    "VARIANT_UNKNOWN",
+                    "Candidate variant is not a document variant",
+                    "error",
+                )
+                return
+
+            if evidence.variant:
+                if normalize_comparison(
+                    candidate.variant
+                ) != normalize_comparison(evidence.variant):
+                    _append_issue(
+                        issues,
+                        "VARIANT_MISMATCH",
+                        "Candidate variant differs from the evidence variant",
+                        "error",
+                    )
+                return
+
+            found = self._variant_codes_in_text(
+                _source_text(evidence),
+                known,
+            )
+            if len(found) == 1 and not self._variant_matches_code(
+                candidate.variant,
+                next(iter(found)),
+            ):
+                _append_issue(
+                    issues,
+                    "VARIANT_MISMATCH",
+                    "Candidate variant differs from the source row variant",
+                    "error",
+                )
+            return
+
+        found = self._variant_codes_in_text(
+            _source_text(evidence),
+            known,
+        )
+        if len(found) > 1:
+            _append_issue(
+                issues,
+                "VARIANT_AMBIGUOUS",
+                "Source row mentions multiple variants but Candidate has none",
+            )
+
+    def _variant_codes(self, variants: list[str]) -> set[str]:
+        codes = set()
+        for variant in variants:
+            match = VARIANT_CODE_RE.search(variant)
+            if match:
+                codes.add(match.group(1).lower())
+        return codes
+
+    def _variant_codes_in_text(
+        self,
+        text: str,
+        variants: list[str],
+    ) -> set[str]:
+        lowered = str(text or "").lower()
+        return {
+            code
+            for code in self._variant_codes(variants)
+            if re.search(
+                rf"(?<![a-z0-9]){re.escape(code)}(?![a-z0-9])",
+                lowered,
+            )
+        }
+
+    def _variant_is_known(
+        self,
+        candidate_variant: str,
+        known: list[str],
+    ) -> bool:
+        candidate = normalize_comparison(candidate_variant)
+        for variant in known:
+            if candidate in normalize_comparison(variant):
+                return True
+            match = VARIANT_CODE_RE.search(variant)
+            if (
+                match
+                and candidate == normalize_comparison(match.group(1))
+            ):
+                return True
+        return False
+
+    def _variant_matches_code(
+        self,
+        candidate_variant: str,
+        code: str,
+    ) -> bool:
+        candidate = normalize_comparison(candidate_variant)
+        return candidate == normalize_comparison(code) or (
+            normalize_comparison(code) in candidate
+        )
+
+
+def available_value_fields(
+    evidence: EvidenceRef,
+) -> tuple[dict[str, str], set[str]]:
+    """Return value_type -> source text and ambiguous value types.
+
+    This is shared by V2Validator and the Repair Controller so both use the
+    same field mapping without a second set of business rules.
+    """
+
+    grouped: dict[str, list[str]] = defaultdict(list)
+    for key, value in evidence.raw_fields.items():
+        text = str(value or "").strip()
+        if not text:
+            continue
+        header = normalize_header(key)
+        for value_type, aliases in VALUE_COLUMN_ALIASES.items():
+            if header in aliases:
+                grouped[value_type].append(text)
+
+    available = {
+        value_type: values[0]
+        for value_type, values in grouped.items()
+        if len(values) == 1
+    }
+    ambiguous = {
+        value_type
+        for value_type, values in grouped.items()
+        if len(values) > 1
+    }
+    return available, ambiguous
+
+
+def apply_validation_result(
+    candidate: ParameterCandidate,
+    result: ValidationResult,
+) -> ParameterCandidate:
+    """Keep Candidate compatibility while preserving the true validation state.
+
+    - validated -> Candidate.status = candidate
+    - pending_review/invalid -> Candidate.status = pending_review
+    - ValidationResult.status is never overwritten
+    - historical Candidate without value_type receives the inferred value_type
+    """
+
+    updates: dict[str, Any] = {
+        "status": (
+            "candidate"
+            if result.status == "validated"
+            else "pending_review"
+        ),
+        "notes": list(result.error_codes),
+        "validation": result,
+    }
+    if (
+        candidate.value_type is None
+        and result.value_type is not None
+    ):
+        updates["value_type"] = result.value_type
+    return candidate.model_copy(update=updates)
+
+
+def fragment_matches_candidate(
+    evidence: EvidenceRef,
+    *,
+    raw_value: str,
+    unit: str | None,
+    test_conditions: str | None,
+) -> bool:
+    """Match a merged-row citation to one confirmed fragment.
+
+    This is intentionally the same value/unit/condition logic used by
+    V2Validator. It does not validate source/footnote rules; those still run
+    after the fragment is selected.
+    """
+
+    grouped: dict[str, list[str]] = defaultdict(list)
+    for key, value in evidence.raw_fields.items():
+        text = str(value or "").strip()
+        if not text:
+            continue
+        header = normalize_header(key)
+        for value_type, aliases in VALUE_COLUMN_ALIASES.items():
+            if header in aliases:
+                grouped[value_type].append(text)
+
+    if any(len(values) != 1 for values in grouped.values()):
+        return False
+
+    value_fields = {
+        value_type: values[0]
+        for value_type, values in grouped.items()
+    }
+
+    raw_text = str(raw_value or "").strip()
+    prefix = VALUE_PREFIX_RE.match(raw_text)
+    if prefix:
+        raw_text = prefix.group(2).strip()
+
+    if len(NUMERIC_TOKEN_RE.findall(raw_text)) != 1:
+        return False
+    value = parse_number(raw_text)
+    if value is None:
+        return False
+
+    matches = [
+        value_type
+        for value_type, source_text in value_fields.items()
+        if parse_number(source_text) == value
+    ]
+    if len(matches) != 1:
+        return False
+
+    candidate_unit = normalize_unit(unit) if unit else ""
+    source_unit = normalize_unit(evidence.raw_unit) if evidence.raw_unit else ""
+    if candidate_unit != source_unit:
+        return False
+
+    if test_conditions:
+        candidate_conditions = normalize_comparison(test_conditions)
+        source_conditions = normalize_comparison(
+            evidence.test_conditions or ""
+        )
+        if candidate_conditions not in source_conditions:
+            return False
+
+    return True

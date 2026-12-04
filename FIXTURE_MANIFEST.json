@@ -1,0 +1,32 @@
+{
+  "schema_version": "v2-fixture-manifest/v1",
+  "source_commit": "ee0df4f214ff0ac64ea51e87f1ff6be337e2d383",
+  "note": "Private real fixtures are intentionally not committed.",
+  "fixture_root": "data",
+  "fixtures": [
+    {
+      "path": "data/samples/TPS7A02.pdf",
+      "sha256": "ed213c153f1db84762558fcac2ff9752e322151a1d44672cf554988b860cebc8",
+      "size": 3405603,
+      "committed": false
+    },
+    {
+      "path": "data/outputs/TPS7A02.raw_structure.v1.json",
+      "sha256": "60c6fd8a6fab359447dda1b4b8138be30734286eb406bac6dcff9b71dc68a842",
+      "size": 292355,
+      "committed": false
+    },
+    {
+      "path": "data/cache/docling/ed213c153f1db84762558fcac2ff9752e322151a1d44672cf554988b860cebc8_ed052c50f04757b3693fd3df7e5f7c9df6d0692512c6c93cd1031234e930e6d5.json",
+      "sha256": "63aef0574de329f69f8d2b4848db9fa183f5dc29a988fc5215ab2ee4c0f7b3a7",
+      "size": 38364,
+      "committed": false
+    },
+    {
+      "path": "data/fixtures/tps7a02-e2e-compact.json",
+      "sha256": "2e91486e824f90f725343aab89cc46dffba62bf46859f082a822ad32611e58a1",
+      "size": 40009,
+      "committed": false
+    }
+  ]
+}

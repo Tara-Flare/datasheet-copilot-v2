@@ -1,0 +1,145 @@
+# Datasheet Copilot V2
+
+A CLI-driven Datasheet extraction project built around:
+
+- V2 Domain Skill (`LDO`)
+- Tool Calling Agent with real evidence IDs
+- Document Graph / Parameter Graph
+- Evidence Store and V2 Validator
+- Record-level Quality Gate
+- SQLite commit and CSV/JSON export
+- Run-level model/tool/token/retry/runtime budget
+- SQLite Checkpoint and cross-process resume
+- Human-in-the-loop review
+
+V1 Pipeline, V1 Graph, DeepSeek JSON extractor, LogicalTableAdapter and old
+Validator are intentionally not part of this repository.
+
+## Status
+
+Implemented and verified in this repository:
+
+- V2 CLI `run` / `status` / `resume` / `review`
+- Fake Client extraction
+- PDF Ingest, cold cache and hot cache
+- Document/Parameter Graph, Validator, Gate
+- SQLite commit, CSV/JSON export
+- HITL review and cross-process recovery
+- Global model/tool/token/retry/runtime budget
+- V2 + P0 regression suite
+
+Implemented but **not validated against a real provider** in this repository:
+
+- Live OpenAI-compatible model calls
+- Provider rate-limit/retry behavior against a production endpoint
+- Real-provider latency and token accounting variability
+
+Live mode requires explicit `--confirm-live` and credentials from environment
+variables. No real API key is included in this repository.
+
+## Requirements
+
+- Python 3.11+
+- Docling models for offline PDF parsing
+- Optional OpenAI-compatible model endpoint for live extraction
+
+## Install
+
+```bash
+uv sync --extra dev
+source .venv/bin/activate
+```
+
+or:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+```
+
+## CLI
+
+```bash
+PYTHONPATH=backend python -m app.cli --help
+```
+
+### Fake Client run
+
+```bash
+PYTHONPATH=backend python -m app.cli run \
+  --pdf /path/to/TPS7A02.pdf \
+  --parameter dropout_voltage \
+  --fake-client \
+  --fake-client-script /path/to/fake-responses.json \
+  --state-dir /tmp/v2-state \
+  --cache-dir /tmp/v2-cache \
+  --run-id demo-run
+```
+
+### Status / Resume / Review
+
+```bash
+PYTHONPATH=backend python -m app.cli status \
+  --run-id demo-run --state-dir /tmp/v2-state --json
+
+PYTHONPATH=backend python -m app.cli resume \
+  --run-id demo-run --state-dir /tmp/v2-state --json
+
+PYTHONPATH=backend python -m app.cli review \
+  --run-id demo-run --state-dir /tmp/v2-state \
+  --submission-file review.json --json
+```
+
+### Real model
+
+Real API use is disabled by default. It requires explicit confirmation and
+credentials from the environment:
+
+```bash
+export LLM_API_KEY=...
+export LLM_BASE_URL=...
+export LLM_MODEL=...
+PYTHONPATH=backend python -m app.cli run \
+  --pdf /path/to/file.pdf \
+  --confirm-live \
+  --model "$LLM_MODEL" \
+  --run-id live-run
+```
+
+`LLM_API_KEY` is never printed or persisted to the run registry.
+
+## Docling models
+
+Use Docling's normal model cache, or point to an external directory:
+
+```bash
+export DOCLING_ARTIFACTS_PATH=/path/to/docling-models
+export CUDA_VISIBLE_DEVICES=""
+```
+
+Model weights are not committed to this repository.
+
+## Tests
+
+Self-contained tests:
+
+```bash
+PYTHONPATH=backend python -m pytest -q -m "not requires_data"
+```
+
+Full V2 + P0 regression with private fixtures:
+
+```bash
+PYTHONPATH=backend python -m pytest backend/tests/v2 backend/tests/p0 -q
+```
+
+Private fixtures are described in `FIXTURE_MANIFEST.json`. They are not
+committed. Use `V2_FIXTURE_ROOT` to point tests at an external fixture root.
+
+## Safety
+
+- No real LLM call is made by default.
+- Fake Client must be selected explicitly.
+- API keys come only from environment variables.
+- SQLite, exports, caches and private PDFs are git-ignored.
