@@ -18,13 +18,20 @@ min, typ or max, independent of raw_name. If a row has several non-empty
 MIN/TYP/MAX fields, emit one candidate per value_type. Each candidate must
 cite that row's table_row evidence ID and, when present, its matching footnote
 evidence ID. Never use an unrelated row, a table-level ID, or a section ID as
-the value source. If a source row has no unit, keep unit null; do not borrow
-another row's unit.
+the value source. A section ID from the same source section may be cited only
+as auxiliary context for conditions; it can never replace the table_row. If a
+source row has no unit, keep unit null; do not borrow another row's unit.
+
+Preserve all conditions from the cited row. Additional condition clauses are
+allowed only when they are explicitly supported by a cited footnote or by the
+same source section cited as auxiliary evidence. Do not add an unsupported
+load, temperature, or input condition.
 
 Never treat Absolute Maximum Ratings as recommended operating values.
 Never map current limit or short-circuit current to output current.
-Never map loaded/dropout ground current to quiescent current without proof of
-no-load, enabled conditions.
+Never map loaded/dropout/shutdown ground current to quiescent current. A
+ground-current row may be quiescent_current only when the row conditions prove
+no-load and enabled operation.
 
 Final answer: one compact JSON object only, no Markdown, no explanation, no
 repetition of table rows or columns. The first character must be "{" and the

@@ -77,6 +77,65 @@ def _raw_value(columns: list[str], row: list[str]) -> str:
     return "; ".join(values)
 
 
+_VALUE_HEADERS = {
+    "min",
+    "minimum",
+    "nom",
+    "nominal",
+    "typ",
+    "typical",
+    "max",
+    "maximum",
+    "unit",
+}
+_DESCRIPTOR_HEADERS = {
+    "",
+    "parameter",
+    "symbol",
+    "description",
+    "name",
+    "function",
+}
+_NUMERIC_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)")
+_UNIT_ONLY_RE = re.compile(
+    r"^(?:[pnumkKMGTµu]?(?:V|A|Ω|F|H|Hz|s|S|W|C)|%|°C|dB(?:m)?)$"
+)
+
+
+def _row_parameter_name(
+    columns: list[str],
+    row: list[str],
+) -> str | None:
+    """Resolve the source-row parameter identity.
+
+    Many Recommended Operating Conditions tables use two unlabeled leading
+    columns (symbol and description) instead of a ``PARAMETER`` header. Use
+    those descriptor cells only when no explicit parameter/symbol column is
+    present, so value/unit cells are never mistaken for identity.
+    """
+
+    explicit = _field_value(
+        columns,
+        row,
+        r"parameter|symbol",
+    )
+    if explicit:
+        return explicit
+
+    parts: list[str] = []
+    for index, column in enumerate(columns):
+        header = re.sub(r"[^a-z0-9]", "", str(column).lower())
+        if header and header not in _DESCRIPTOR_HEADERS:
+            continue
+        value = _cell(row[index]) if index < len(row) else ""
+        if not value:
+            continue
+        if _NUMERIC_RE.match(value) or _UNIT_ONLY_RE.match(value):
+            continue
+        parts.append(value)
+    return " | ".join(dict.fromkeys(parts)) or None
+
+
 class EvidenceStore:
     """Index-backed evidence lookup with table and text support."""
 
@@ -245,14 +304,7 @@ class EvidenceStore:
                 "\x1f".join(row) + f"|{table.table_id}|{row_index}"
             ),
             raw_fields=_raw_fields(table.columns, row),
-            parameter_name=(
-                _field_value(
-                    table.columns,
-                    row,
-                    r"parameter|symbol",
-                )
-                or None
-            ),
+            parameter_name=_row_parameter_name(table.columns, row),
             raw_value=_raw_value(table.columns, row) or None,
             raw_unit=(
                 _field_value(table.columns, row, r"^unit$")
@@ -302,13 +354,9 @@ class EvidenceStore:
                 + f"|f{fragment.fragment_index}"
             ),
             raw_fields=_raw_fields(table.columns, fragment.cells),
-            parameter_name=(
-                _field_value(
-                    table.columns,
-                    fragment.cells,
-                    r"parameter|symbol",
-                )
-                or None
+            parameter_name=_row_parameter_name(
+                table.columns,
+                fragment.cells,
             ),
             raw_value=(
                 _raw_value(table.columns, fragment.cells)

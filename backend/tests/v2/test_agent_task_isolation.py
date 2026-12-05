@@ -536,12 +536,12 @@ def test_shared_datasheet_tools_trace_not_used_for_task_state(
 def test_prompt_and_skill_versions_stay_consistent():
     skill = get_ldo_skill()
 
-    assert skill.skill_version == "0.1.1"
-    assert skill.prompt_version == "2"
+    assert skill.skill_version == "0.2.0"
+    assert skill.prompt_version == "3"
 
     rendered = skill.render_prompt("dropout_voltage")
-    assert "LDO Skill ldo@0.1.1" in rendered
-    assert "(prompt 2)" in rendered
+    assert "LDO Skill ldo@0.2.0" in rendered
+    assert "(prompt 3)" in rendered
     assert "completely fictional" in rendered
     assert "ev-t99-r0" in rendered
     assert "ev-t9-r18" not in rendered
@@ -555,7 +555,7 @@ def test_prompt_and_skill_versions_stay_consistent():
     assert stale.code == "SKILL_VERSION_MISMATCH"
 
     current = plan_skill_mismatch(
-        {"plan": {"skill_id": "ldo", "skill_version": "0.1.1"}},
+        {"plan": {"skill_id": "ldo", "skill_version": "0.2.0"}},
         skill,
     )
     assert current is None

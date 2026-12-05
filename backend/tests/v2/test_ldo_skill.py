@@ -41,7 +41,7 @@ def test_load_ldo_skill_contract():
     skill = load_skill("ldo")
 
     assert skill.skill_id == "ldo"
-    assert skill.skill_version == "0.1.1"
+    assert skill.skill_version == "0.2.0"
     assert skill.status == "provisional"
     assert skill.parameter_names == (
         "input_voltage",
@@ -59,11 +59,11 @@ def test_load_ldo_skill_contract():
         "read_footnotes",
     ]
     assert skill.parameter_schema_version == "1"
-    assert skill.identity_version == "1"
+    assert skill.identity_version == "2"
     assert skill.unit_version == "1"
-    assert skill.condition_version == "1"
-    assert skill.prompt_version == "2"
-    assert skill.evaluator_version == "2-validator"
+    assert skill.condition_version == "2"
+    assert skill.prompt_version == "3"
+    assert skill.evaluator_version == "3-validator"
 
     for name in skill.parameter_names:
         definition = skill.get_parameter(name)
@@ -179,7 +179,7 @@ def test_planner_uses_skill_aliases_and_versions():
 
     plan = state["plan"]
     assert plan.skill_id == "ldo"
-    assert plan.skill_version == "0.1.1"
+    assert plan.skill_version == "0.2.0"
     assert [task.parameter_name for task in plan.tasks] == [
         "dropout_voltage",
         "input_voltage",
@@ -234,7 +234,7 @@ def test_agent_prompt_is_injected_from_skill():
 
     system = completions.calls[0]["messages"][0]["content"]
     user = completions.calls[0]["messages"][1]["content"]
-    assert "LDO Skill ldo@0.1.1" in system
+    assert "LDO Skill ldo@0.2.0" in system
     assert "Canonical parameter: dropout_voltage" in system
     assert "Absolute Maximum" in system
     assert "dropout_voltage" in user
@@ -527,3 +527,52 @@ def test_checkpoint_restore_detects_skill_version_mismatch():
             run_id=run_id,
         )
     assert exc.value.layer == "checkpoint"
+
+
+def test_ground_current_row_identity_is_condition_gated():
+    skill = get_ldo_skill()
+
+    accepted = skill.resolve_row_identity(
+        "IGND | Ground current",
+        "IOUT = 0 mA | TJ = 25°C",
+        context="Specified at VEN = VIN unless otherwise noted",
+    )
+    assert accepted.status == "alias"
+    assert accepted.canonical_name == "quiescent_current"
+    assert "CONDITIONAL_ROW_IDENTITY_ACCEPTED" in (
+        accepted.reason_codes
+    )
+
+    loaded = skill.resolve_row_identity(
+        "IGND | Ground current",
+        "5 µA ≤ IOUT < 1 mA | TJ = -40°C to +85°C | VEN = VIN",
+    )
+    assert loaded.status == "ambiguous"
+    assert loaded.canonical_name == "quiescent_current"
+    assert "ROW_IDENTITY_CONDITION_NOT_MET" in loaded.reason_codes
+
+    dropout = skill.resolve_row_identity(
+        "IGND(DO) | Ground current in dropout",
+        "IOUT = 0 mA | TJ = 25°C",
+    )
+    assert dropout.status == "ambiguous"
+    assert "ROW_IDENTITY_CONDITION_NOT_MET" in dropout.reason_codes
+
+    disabled = skill.resolve_row_identity(
+        "IGND | Ground current",
+        "VEN = 0 V, IOUT = 0 mA",
+    )
+    assert disabled.status == "ambiguous"
+
+    no_enabled_evidence = skill.resolve_row_identity(
+        "IGND | Ground current",
+        "IOUT = 0 mA | TJ = 25°C",
+    )
+    assert no_enabled_evidence.status == "ambiguous"
+    assert "ROW_IDENTITY_CONDITION_NOT_MET" in (
+        no_enabled_evidence.reason_codes
+    )
+
+    # User-facing identity remains ambiguous; only the row-level conditional
+    # alias is allowed.
+    assert skill.resolve_identity("ground current").status == "ambiguous"

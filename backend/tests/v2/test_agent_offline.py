@@ -812,3 +812,217 @@ def test_agent_invalid_tool_arguments_are_visible_to_model(tps7a02_tools):
         entry.error_code == "TABLE_NOT_FOUND"
         for entry in result.tool_trace
     )
+
+
+def test_schema_repair_succeeds_once_and_counts_budget(
+    tps7a02_tools,
+):
+    from app.budget.manager import BudgetManager
+    from app.schemas.budget import BudgetLimits
+
+    manager = BudgetManager(
+        "run-schema-repair-ok",
+        limits=BudgetLimits(model_requests=10, tokens=100000),
+    )
+    responses = [
+        make_response(
+            tool_calls=[
+                make_tool_call(
+                    "call_table",
+                    "read_table",
+                    {"table_id": 9, "row_indices": [18]},
+                )
+            ],
+            finish_reason="tool_calls",
+        ),
+        make_response(content="not valid json", finish_reason="stop"),
+        make_response(
+            content=candidate_json([
+                "ev-t9-r18",
+                "ev-fn-fn-p7-4",
+            ]),
+            finish_reason="stop",
+        ),
+    ]
+    client = FakeClient(responses)
+    agent = DatasheetExtractionAgent(
+        client,
+        tps7a02_tools,
+        model="offline-schema-repair",
+        config=AgentConfig(
+            max_model_requests=3,
+            max_tool_calls=2,
+        ),
+        budget=manager,
+    )
+
+    result = agent.run("dropout_voltage")
+
+    assert result.status == "CANDIDATE_READY"
+    assert result.model_requests == 3
+    assert result.schema_repair_attempts == 1
+    assert result.total_tokens == 45
+    assert result.errors == []
+    assert result.candidates[0].validation.status == "validated"
+    assert len(client.chat.completions.calls) == 3
+    repair_request = client.chat.completions.calls[-1]
+    assert repair_request["tool_choice"] == "none"
+    repair_messages = repair_request["messages"]
+    assert "required CandidatePayload JSON schema" in (
+        repair_messages[-1]["content"]
+    )
+    summary = manager.summary()
+    assert summary.model_requests == 3
+    assert summary.tokens == 45
+
+
+def test_schema_repair_is_bounded_to_one_attempt(tps7a02_tools):
+    responses = [
+        make_response(
+            tool_calls=[
+                make_tool_call(
+                    "call_table",
+                    "read_table",
+                    {"table_id": 9, "row_indices": [18]},
+                )
+            ],
+            finish_reason="tool_calls",
+        ),
+        make_response(content="still not json", finish_reason="stop"),
+        make_response(content="again not json", finish_reason="stop"),
+    ]
+    agent, client = make_agent(
+        tps7a02_tools,
+        responses,
+        max_model_requests=4,
+        max_tool_calls=2,
+    )
+
+    result = agent.run("dropout_voltage")
+
+    assert result.status == "CANDIDATE_INVALID"
+    assert result.model_requests == 3
+    assert result.schema_repair_attempts == 1
+    assert "CANDIDATE_INVALID" in result.errors
+    assert "SCHEMA_REPAIR_FAILED" in result.errors
+    assert len(client.chat.completions.calls) == 3
+
+
+def test_schema_repair_does_not_exceed_model_request_budget(
+    tps7a02_tools,
+):
+    responses = [
+        make_response(
+            tool_calls=[
+                make_tool_call(
+                    "call_table",
+                    "read_table",
+                    {"table_id": 9, "row_indices": [18]},
+                )
+            ],
+            finish_reason="tool_calls",
+        ),
+        make_response(content="not valid json", finish_reason="stop"),
+    ]
+    agent, client = make_agent(
+        tps7a02_tools,
+        responses,
+        max_model_requests=2,
+        max_tool_calls=2,
+    )
+
+    result = agent.run("dropout_voltage")
+
+    assert result.status == "CANDIDATE_INVALID"
+    assert result.model_requests == 2
+    assert result.schema_repair_attempts == 0
+    assert result.errors == ["CANDIDATE_INVALID"]
+    assert len(client.chat.completions.calls) == 2
+
+
+def test_schema_repair_cannot_cross_task_evidence_boundary(
+    tps7a02_tools,
+):
+    responses = [
+        make_response(
+            tool_calls=[
+                make_tool_call(
+                    "call_table",
+                    "read_table",
+                    {"table_id": 9, "row_indices": [18]},
+                )
+            ],
+            finish_reason="tool_calls",
+        ),
+        make_response(content="not valid json", finish_reason="stop"),
+        make_response(
+            content=candidate_json([
+                "ev-t9-r25",
+                "ev-fn-fn-p7-4",
+            ]),
+            finish_reason="stop",
+        ),
+    ]
+    agent, _ = make_agent(
+        tps7a02_tools,
+        responses,
+        max_model_requests=3,
+        max_tool_calls=2,
+    )
+
+    result = agent.run("dropout_voltage")
+
+    assert result.status == "EVIDENCE_NOT_FOUND"
+    assert result.schema_repair_attempts == 1
+    assert result.tool_calls == 1
+    assert result.errors == ["EVIDENCE_NOT_FOUND"]
+    assert all(
+        ref.evidence_id != "ev-t9-r25"
+        for candidate in result.candidates
+        for ref in candidate.evidence_refs
+    )
+
+
+def test_schema_repair_cannot_request_tools(tps7a02_tools):
+    responses = [
+        make_response(
+            tool_calls=[
+                make_tool_call(
+                    "call_table",
+                    "read_table",
+                    {"table_id": 9, "row_indices": [18]},
+                )
+            ],
+            finish_reason="tool_calls",
+        ),
+        make_response(content="not valid json", finish_reason="stop"),
+        make_response(
+            tool_calls=[
+                make_tool_call(
+                    "repair_tool",
+                    "search_tables",
+                    {"query": "dropout voltage"},
+                )
+            ],
+            finish_reason="tool_calls",
+        ),
+    ]
+    agent, _ = make_agent(
+        tps7a02_tools,
+        responses,
+        max_model_requests=3,
+        max_tool_calls=2,
+    )
+
+    result = agent.run("dropout_voltage")
+
+    assert result.status == "CANDIDATE_INVALID"
+    assert result.schema_repair_attempts == 1
+    assert result.tool_calls == 1
+    assert [item.tool_name for item in result.tool_trace] == [
+        "read_table"
+    ]
+    assert result.errors == [
+        "CANDIDATE_INVALID",
+        "SCHEMA_REPAIR_FAILED",
+    ]

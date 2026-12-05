@@ -64,6 +64,47 @@ def normalize_comparison(value: Any) -> str:
     return re.sub(r"\s+", "", text)
 
 
+def condition_clauses(value: Any) -> list[str]:
+    """Split a condition string into normalized independent clauses."""
+
+    text = normalize_comparison(value)
+    if not text:
+        return []
+    return [
+        clause
+        for clause in re.split(r"[;,]", text)
+        if clause
+    ]
+
+
+def _clause_in_text(clause: str, text: str) -> bool:
+    """Find a clause without matching a numeric prefix or suffix.
+
+    ``IOUT = 0`` must not be satisfied by ``IOUT = 0.5 mA`` and
+    ``TJ = 25`` must not be satisfied by ``TJ = 250``.
+    """
+
+    if not clause or not text:
+        return False
+    start = 0
+    while True:
+        index = text.find(clause, start)
+        if index < 0:
+            return False
+        before = text[index - 1] if index > 0 else ""
+        end = index + len(clause)
+        after = text[end] if end < len(text) else ""
+        starts_numeric = clause[0].isdigit() or clause[0] in "+-."
+        ends_numeric = clause[-1].isdigit() or clause[-1] == "."
+        if starts_numeric and (before.isdigit() or before == "."):
+            start = index + 1
+            continue
+        if ends_numeric and (after.isdigit() or after == "."):
+            start = index + 1
+            continue
+        return True
+
+
 def normalize_value_type(value: Any) -> str | None:
     return VALUE_TYPE_ALIASES.get(str(value or "").strip().lower())
 
@@ -98,6 +139,24 @@ def _status(issues: list[ValidationIssue]) -> str:
     if issues:
         return "pending_review"
     return "validated"
+
+
+def _section_header_text(text: str) -> str:
+    """Return the preamble before the first table header/row.
+
+    A whole section may contain both enabled and disabled rows. Working-state
+    context must come from the section preamble, not from unrelated rows.
+    """
+
+    source = str(text or "")
+    match = re.search(
+        r"\n(?:PARAMETER|SYMBOL|MIN|MAX|TYP|VIN|VOUT|IOUT)\b",
+        source,
+        re.IGNORECASE,
+    )
+    if match:
+        source = source[:match.start()]
+    return source[:1200]
 
 
 def _source_text(evidence: EvidenceRef) -> str:
@@ -195,6 +254,12 @@ class V2Validator:
 
         if evidence is not None:
             self._check_source(candidate, evidence, issues, definition)
+            self._check_auxiliary_evidence(
+                candidate,
+                evidence,
+                issues,
+                definition,
+            )
             self._check_identity(
                 candidate,
                 evidence,
@@ -251,14 +316,85 @@ class V2Validator:
         ):
             return
         allowed = set(definition.evidence.allowed_kinds)
+        auxiliary = set(
+            definition.evidence.allowed_auxiliary_kinds
+        )
         for ref in candidate.evidence_refs:
             # A table container is not a value citation; require_table_row
             # already rejects candidates that only point at a whole table.
-            if ref.kind != "table" and ref.kind not in allowed:
+            if ref.kind == "table":
+                continue
+            if ref.kind in allowed or ref.kind in auxiliary:
+                continue
+            _append_issue(
+                issues,
+                "EVIDENCE_KIND_NOT_ALLOWED",
+                f"Evidence kind is not allowed: {ref.kind}",
+                "error",
+            )
+
+    def _check_auxiliary_evidence(
+        self,
+        candidate: ParameterCandidate,
+        primary: EvidenceRef,
+        issues: list[ValidationIssue],
+        definition: ParameterDefinition | None,
+    ) -> None:
+        if (
+            definition is None
+            or definition.enforcement.evidence != "hard"
+        ):
+            return
+        auxiliary = set(
+            definition.evidence.allowed_auxiliary_kinds
+        )
+        for ref in candidate.evidence_refs:
+            if ref.kind not in auxiliary:
+                continue
+            try:
+                expected = self.evidence_store.get(ref.evidence_id)
+            except EvidenceStoreError:
                 _append_issue(
                     issues,
-                    "EVIDENCE_KIND_NOT_ALLOWED",
-                    f"Evidence kind is not allowed: {ref.kind}",
+                    "AUXILIARY_EVIDENCE_INVALID",
+                    "Auxiliary evidence cannot be resolved",
+                    "error",
+                )
+                continue
+            if expected.kind != ref.kind:
+                _append_issue(
+                    issues,
+                    "AUXILIARY_EVIDENCE_INVALID",
+                    "Auxiliary evidence kind does not match the store",
+                    "error",
+                )
+            if expected.document_id != self.document_index.document_id:
+                _append_issue(
+                    issues,
+                    "AUXILIARY_EVIDENCE_DOCUMENT_MISMATCH",
+                    "Auxiliary evidence belongs to another document",
+                    "error",
+                )
+            if expected.source_hash != ref.source_hash:
+                _append_issue(
+                    issues,
+                    "AUXILIARY_EVIDENCE_HASH_MISMATCH",
+                    "Auxiliary evidence source_hash does not match",
+                    "error",
+                )
+            if primary.section_id:
+                if ref.section_id != primary.section_id:
+                    _append_issue(
+                        issues,
+                        "AUXILIARY_EVIDENCE_SECTION_MISMATCH",
+                        "Auxiliary evidence is from another section",
+                        "error",
+                    )
+            elif ref.page not in primary.page_numbers:
+                _append_issue(
+                    issues,
+                    "AUXILIARY_EVIDENCE_PAGE_MISMATCH",
+                    "Auxiliary evidence is from another page",
                     "error",
                 )
 
@@ -327,6 +463,38 @@ class V2Validator:
                 "error",
             )
             return
+
+        section_text = ""
+        if evidence.section_id:
+            section = self.document_index.get_section(
+                evidence.section_id
+            )
+            if section is not None:
+                section_text = " ".join((
+                    section.title,
+                    section.text,
+                ))
+        excluded_by_skill = bool(
+            section_text
+            and self.skill.is_excluded_source(section_text)
+        )
+        excluded_by_parameter = bool(
+            definition is not None
+            and section_text
+            and any(
+                keyword.casefold() in section_text.casefold()
+                for keyword in (
+                    definition.sources.excluded_section_keywords
+                )
+            )
+        )
+        if excluded_by_skill or excluded_by_parameter:
+            _append_issue(
+                issues,
+                "EXCLUDED_SOURCE_SECTION",
+                "Source section is excluded for this parameter",
+                "error",
+            )
 
         if evidence.page not in table.page_numbers:
             _append_issue(
@@ -526,12 +694,46 @@ class V2Validator:
             re.sub(r"\(\d+\)", " ", evidence.parameter_name or "")
         )
         if requested and not requested.issubset(row_parameter):
-            _append_issue(
-                issues,
-                "PARAMETER_ROW_MISMATCH",
-                "Candidate parameter is not the parameter in the source row",
-                "error",
+            section_text = ""
+            if evidence.section_id:
+                section = self.document_index.get_section(
+                    evidence.section_id
+                )
+                if section is not None:
+                    section_text = _section_header_text(section.text)
+            row_identity = self.skill.resolve_row_identity(
+                evidence.parameter_name or "",
+                evidence.test_conditions,
+                context=section_text,
             )
+            accepted = (
+                row_identity.status in {"canonical", "alias"}
+                and row_identity.canonical_name
+                == candidate.parameter_name
+            )
+            if not accepted:
+                _append_issue(
+                    issues,
+                    "PARAMETER_ROW_MISMATCH",
+                    "Candidate parameter is not the parameter in the "
+                    "source row",
+                    "error",
+                )
+                if (
+                    row_identity.canonical_name
+                    == candidate.parameter_name
+                    and row_identity.status == "ambiguous"
+                ):
+                    reasons = ", ".join(
+                        row_identity.reason_codes
+                    ) or "ROW_IDENTITY_CONDITION_NOT_MET"
+                    _append_issue(
+                        issues,
+                        "ROW_IDENTITY_CONDITION_MISMATCH",
+                        "Conditional row alias rejected: "
+                        f"{reasons}",
+                        "error",
+                    )
 
     # ------------------------------------------------------------------
     # Value and value_type
@@ -755,41 +957,70 @@ class V2Validator:
         evidence: EvidenceRef,
         issues: list[ValidationIssue],
     ) -> None:
-        candidate_conditions = (
-            normalize_comparison(candidate.test_conditions)
-            if candidate.test_conditions
-            else ""
+        candidate_clauses = set(
+            condition_clauses(candidate.test_conditions)
         )
-        source_conditions = normalize_comparison(
-            evidence.test_conditions or ""
+        primary_clauses = set(
+            condition_clauses(evidence.test_conditions)
         )
 
-        if candidate_conditions and not source_conditions:
-            _append_issue(
-                issues,
-                "CONDITION_NOT_IN_EVIDENCE",
-                "Candidate conditions are not present in the source row",
-            )
-        elif candidate_conditions and source_conditions:
-            if candidate_conditions == source_conditions:
-                return
-            if candidate_conditions in source_conditions:
+        if not candidate_clauses:
+            if primary_clauses:
+                _append_issue(
+                    issues,
+                    "CONDITION_MISSING",
+                    "Candidate test_conditions is missing",
+                )
+            return
+
+        auxiliary_text = " ".join(
+            normalize_comparison(ref.text)
+            for ref in candidate.evidence_refs
+            if ref.kind in {"footnote", "text"}
+        )
+
+        if not primary_clauses:
+            unsupported = [
+                clause
+                for clause in candidate_clauses
+                if not _clause_in_text(clause, auxiliary_text)
+            ]
+            if unsupported:
+                _append_issue(
+                    issues,
+                    "CONDITION_NOT_IN_EVIDENCE",
+                    "Candidate conditions are not present in the cited "
+                    "row or auxiliary evidence",
+                )
+            return
+
+        if not primary_clauses.issubset(candidate_clauses):
+            if candidate_clauses.issubset(primary_clauses):
                 _append_issue(
                     issues,
                     "CONDITION_PARTIAL",
-                    "Candidate conditions are only a partial source condition",
+                    "Candidate conditions are only a partial source "
+                    "condition",
                 )
             else:
                 _append_issue(
                     issues,
                     "CONDITION_NOT_IN_EVIDENCE",
-                    "Candidate conditions do not match the source row",
+                    "Candidate conditions do not cover the source row",
                 )
-        elif not candidate_conditions and source_conditions:
+            return
+
+        unsupported = [
+            clause
+            for clause in candidate_clauses - primary_clauses
+            if not _clause_in_text(clause, auxiliary_text)
+        ]
+        if unsupported:
             _append_issue(
                 issues,
-                "CONDITION_MISSING",
-                "Candidate test_conditions is missing",
+                "CONDITION_NOT_IN_EVIDENCE",
+                "Candidate adds a condition not supported by the cited "
+                "row or auxiliary evidence",
             )
 
     # ------------------------------------------------------------------

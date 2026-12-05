@@ -194,3 +194,40 @@ def test_tools_footnotes_and_invalid_cases(synthetic_index):
     with pytest.raises(ToolError) as exc:
         tools.search_tables({"query": ""})
     assert exc.value.code == "INVALID_ARGUMENT"
+
+
+def test_evidence_store_derives_identity_from_unlabeled_columns(
+    tmp_path,
+):
+    pdf = tmp_path / "operating.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n% synthetic\n")
+    tables = [
+        {
+            "table_id": 1,
+            "page_numbers": [2],
+            "columns": ["", "", "MIN", "NOM", "MAX", "UNIT"],
+            "rows": [
+                ["VIN", "Input voltage", "1.5", "", "6.0", "V"],
+                ["VOUT", "Output voltage", "0.8", "", "5.0", "V"],
+                ["IOUT", "Output current", "0", "", "200", "mA"],
+            ],
+            "row_count": 3,
+            "column_count": 6,
+        }
+    ]
+    index, store = build_index_and_evidence(
+        pdf,
+        tables=tables,
+        pdf_parser=FakePDFParser(),
+    )
+
+    assert store.get("ev-t1-r0").parameter_name == (
+        "VIN | Input voltage"
+    )
+    assert store.get("ev-t1-r1").parameter_name == (
+        "VOUT | Output voltage"
+    )
+    assert store.get("ev-t1-r2").parameter_name == (
+        "IOUT | Output current"
+    )
+    assert store.get("ev-t1-r0").raw_value == "MIN=1.5; MAX=6.0"

@@ -7,6 +7,7 @@ from app.schemas.candidate import ParameterCandidate
 from app.schemas.document import (
     DocumentIndex,
     FootnoteEntry,
+    SectionEntry,
     TableEntry,
 )
 from app.validation.v2_validator import V2Validator
@@ -18,6 +19,7 @@ def make_index(
     rows=None,
     variants=None,
     footnotes=None,
+    sections=None,
     page=1,
 ):
     columns = columns or [
@@ -56,7 +58,7 @@ def make_index(
         part_number="TPS7A02",
         variants=list(variants or []),
         page_count=1,
-        sections=[],
+        sections=list(sections or []),
         tables=[table],
         footnotes=list(footnotes or []),
         source_hash="index-hash",
@@ -67,18 +69,21 @@ def make_index(
 def make_candidate(
     evidence,
     *,
+    parameter_name="dropout_voltage",
     raw_value="10",
     value_type="max",
     unit="mV",
     test_conditions="TJ = 25°C",
     variant=None,
     footnote=None,
+    extra_evidence=None,
 ):
     refs = [evidence]
     if footnote is not None:
         refs.append(footnote)
+    refs.extend(extra_evidence or [])
     return ParameterCandidate(
-        parameter_name="dropout_voltage",
+        parameter_name=parameter_name,
         raw_name="VDO (MAX)",
         raw_value=raw_value,
         value_type=value_type,
@@ -428,3 +433,467 @@ def test_row30_fragments_are_validated(tps7a02_tools):
     assert [
         result.evidence_ids[0] for result in report.results
     ] == ["ev-t9-r30-f0", "ev-t9-r30-f1"]
+
+
+def _unlabeled_operating_index():
+    columns = ["", "", "MIN", "NOM", "MAX", "UNIT"]
+    rows = [
+        ["VIN", "Input voltage", "1.5", "", "6.0", "V"],
+        ["VOUT", "Output voltage", "0.8", "", "5.0", "V"],
+        ["IOUT", "Output current", "0", "", "200", "mA"],
+    ]
+    return make_index(columns=columns, rows=rows)
+
+
+def test_unlabeled_operating_rows_derive_parameter_identity():
+    index, store = _unlabeled_operating_index()
+    validator = V2Validator(index, store)
+
+    assert store.get("ev-t1-r0").parameter_name == (
+        "VIN | Input voltage"
+    )
+    assert store.get("ev-t1-r1").parameter_name == (
+        "VOUT | Output voltage"
+    )
+    assert store.get("ev-t1-r2").parameter_name == (
+        "IOUT | Output current"
+    )
+
+    cases = [
+        ("input_voltage", "ev-t1-r0", "6.0", "max", "V"),
+        ("output_voltage", "ev-t1-r1", "0.8", "min", "V"),
+        ("output_current", "ev-t1-r2", "200", "max", "mA"),
+    ]
+    for parameter, evidence_id, value, value_type, unit in cases:
+        candidate = make_candidate(
+            store.get(evidence_id),
+            parameter_name=parameter,
+            raw_value=value,
+            value_type=value_type,
+            unit=unit,
+            test_conditions=None,
+        )
+        result = validator.validate_candidate(
+            candidate,
+            expected_parameter_name=parameter,
+        )
+        assert result.status == "validated", (
+            parameter,
+            result.error_codes,
+        )
+
+
+def test_unlabeled_operating_row_still_rejects_wrong_parameter():
+    index, store = _unlabeled_operating_index()
+    validator = V2Validator(index, store)
+    candidate = make_candidate(
+        store.get("ev-t1-r1"),
+        parameter_name="input_voltage",
+        raw_value="0.8",
+        value_type="min",
+        unit="V",
+        test_conditions=None,
+    )
+
+    result = validator.validate_candidate(
+        candidate,
+        expected_parameter_name="input_voltage",
+    )
+
+    assert result.status == "invalid"
+    assert "PARAMETER_ROW_MISMATCH" in result.error_codes
+
+
+def test_ground_current_requires_no_load_enabled_conditions():
+    rows = [
+        [
+            "IGND | Ground current",
+            "IOUT = 0 mA | TJ = 25°C",
+            "",
+            "25",
+            "46",
+            "nA",
+        ],
+        [
+            "IGND | Ground current",
+            "5 µA ≤ IOUT < 1 mA | TJ = -40°C to +85°C",
+            "",
+            "1",
+            "60",
+            "nA",
+        ],
+        [
+            "IGND(DO) | Ground current in dropout",
+            "IOUT = 0 mA, VIN = 95% x VOUT(NOM) | TJ = 25°C",
+            "",
+            "25",
+            "",
+            "nA",
+        ],
+    ]
+    section = SectionEntry(
+        section_id="sec-p1-1",
+        title="6.5 Electrical Characteristics",
+        page=1,
+        text=(
+            "Specified at VEN = VIN, IOUT = 1 mA unless otherwise noted. "
+            "IGND Ground current IOUT = 0 mA TJ = 25°C"
+        ),
+        source_hash="ground-section-hash",
+    )
+    index, store = make_index(rows=rows, sections=[section])
+    validator = V2Validator(index, store)
+
+    valid = make_candidate(
+        store.get("ev-t1-r0"),
+        parameter_name="quiescent_current",
+        raw_value="25",
+        value_type="typ",
+        unit="nA",
+        test_conditions="IOUT = 0 mA; TJ = 25°C",
+    )
+    valid_result = validator.validate_candidate(
+        valid,
+        expected_parameter_name="quiescent_current",
+    )
+    assert valid_result.status == "validated", valid_result.error_codes
+
+    loaded = make_candidate(
+        store.get("ev-t1-r1"),
+        parameter_name="quiescent_current",
+        raw_value="1",
+        value_type="typ",
+        unit="nA",
+        test_conditions=(
+            "5 µA ≤ IOUT < 1 mA; TJ = -40°C to +85°C"
+        ),
+    )
+    loaded_result = validator.validate_candidate(
+        loaded,
+        expected_parameter_name="quiescent_current",
+    )
+    assert loaded_result.status == "invalid"
+    assert "PARAMETER_ROW_MISMATCH" in loaded_result.error_codes
+    assert "ROW_IDENTITY_CONDITION_MISMATCH" in (
+        loaded_result.error_codes
+    )
+
+    dropout = make_candidate(
+        store.get("ev-t1-r2"),
+        parameter_name="quiescent_current",
+        raw_value="25",
+        value_type="typ",
+        unit="nA",
+        test_conditions=(
+            "IOUT = 0 mA; VIN = 95% x VOUT(NOM); TJ = 25°C"
+        ),
+    )
+    dropout_result = validator.validate_candidate(
+        dropout,
+        expected_parameter_name="quiescent_current",
+    )
+    assert dropout_result.status == "invalid"
+    assert "ROW_IDENTITY_CONDITION_MISMATCH" in (
+        dropout_result.error_codes
+    )
+
+    no_section_index, no_section_store = make_index(rows=rows)
+    no_section_validator = V2Validator(
+        no_section_index,
+        no_section_store,
+    )
+    no_enabled = make_candidate(
+        no_section_store.get("ev-t1-r0"),
+        parameter_name="quiescent_current",
+        raw_value="25",
+        value_type="typ",
+        unit="nA",
+        test_conditions="IOUT = 0 mA; TJ = 25°C",
+    )
+    no_enabled_result = no_section_validator.validate_candidate(
+        no_enabled,
+        expected_parameter_name="quiescent_current",
+    )
+    assert no_enabled_result.status == "invalid"
+    assert "ROW_IDENTITY_CONDITION_MISMATCH" in (
+        no_enabled_result.error_codes
+    )
+
+
+def test_auxiliary_section_can_support_conditions_but_not_replace_row():
+    section = SectionEntry(
+        section_id="sec-p1-1",
+        title="Recommended Operating Conditions",
+        page=1,
+        text=(
+            "Recommended Operating Conditions\n"
+            "over operating junction temperature range "
+            "(unless otherwise noted)\n"
+            "VIN Input voltage 1.5 6.0 V"
+        ),
+        source_hash="sec-hash",
+    )
+    other = SectionEntry(
+        section_id="sec-p2-1",
+        title="Other section",
+        page=2,
+        text="Unrelated conditions IOUT = 1 A",
+        source_hash="other-hash",
+    )
+    columns = ["", "", "MIN", "NOM", "MAX", "UNIT"]
+    index, store = make_index(
+        columns=columns,
+        rows=[["VIN", "Input voltage", "1.5", "", "6.0", "V"]],
+        sections=[section, other],
+    )
+    validator = V2Validator(index, store)
+    row = store.get("ev-t1-r0")
+    auxiliary = store.get("ev-sec-sec-p1-1")
+
+    candidate = make_candidate(
+        row,
+        parameter_name="input_voltage",
+        raw_value="6.0",
+        value_type="max",
+        unit="V",
+        test_conditions=(
+            "over operating junction temperature range "
+            "(unless otherwise noted)"
+        ),
+        extra_evidence=[auxiliary],
+    )
+    result = validator.validate_candidate(
+        candidate,
+        expected_parameter_name="input_voltage",
+    )
+    assert result.status == "validated", result.error_codes
+
+    wrong_section = make_candidate(
+        row,
+        parameter_name="input_voltage",
+        raw_value="6.0",
+        value_type="max",
+        unit="V",
+        test_conditions=(
+            "over operating junction temperature range "
+            "(unless otherwise noted)"
+        ),
+        extra_evidence=[store.get("ev-sec-sec-p2-1")],
+    )
+    wrong_result = validator.validate_candidate(
+        wrong_section,
+        expected_parameter_name="input_voltage",
+    )
+    assert wrong_result.status == "invalid"
+    assert "AUXILIARY_EVIDENCE_SECTION_MISMATCH" in (
+        wrong_result.error_codes
+    )
+
+    tampered = make_candidate(
+        row,
+        parameter_name="input_voltage",
+        raw_value="6.0",
+        value_type="max",
+        unit="V",
+        test_conditions=(
+            "over operating junction temperature range "
+            "(unless otherwise noted)"
+        ),
+        extra_evidence=[
+            auxiliary.model_copy(
+                update={"source_hash": "tampered"}
+            )
+        ],
+    )
+    tampered_result = validator.validate_candidate(
+        tampered,
+        expected_parameter_name="input_voltage",
+    )
+    assert tampered_result.status == "invalid"
+    assert "AUXILIARY_EVIDENCE_HASH_MISMATCH" in (
+        tampered_result.error_codes
+    )
+
+    only_section = make_candidate(
+        auxiliary,
+        parameter_name="input_voltage",
+        raw_value="6.0",
+        value_type="max",
+        unit="V",
+        test_conditions=None,
+    )
+    only_result = validator.validate_candidate(
+        only_section,
+        expected_parameter_name="input_voltage",
+    )
+    assert only_result.status == "pending_review"
+    assert "NO_TABLE_ROW_EVIDENCE" in only_result.error_codes
+
+
+def test_footnote_supported_condition_is_preserved():
+    footnote = FootnoteEntry(
+        footnote_id="fn-p1-4",
+        marker="(4)",
+        page=1,
+        text="(4) Dropout is measured with IOUT = 200 mA.",
+        source_hash="fn-hash",
+        table_ids=[1],
+    )
+    index, store = make_index(
+        rows=[
+            [
+                "VDO | Dropout voltage (4)",
+                "TJ = 25°C",
+                "",
+                "",
+                "10",
+                "mV",
+            ]
+        ],
+        footnotes=[footnote],
+    )
+    validator = V2Validator(index, store)
+    row = store.get("ev-t1-r0")
+    note = store.get("ev-fn-fn-p1-4")
+
+    preserved = make_candidate(
+        row,
+        raw_value="10",
+        value_type="max",
+        unit="mV",
+        test_conditions="TJ = 25°C; IOUT = 200 mA",
+        footnote=note,
+    )
+    result = validator.validate_candidate(preserved)
+    assert result.status == "validated", result.error_codes
+
+    unsupported = make_candidate(
+        row,
+        raw_value="10",
+        value_type="max",
+        unit="mV",
+        test_conditions="TJ = 25°C; IOUT = 500 mA",
+        footnote=note,
+    )
+    unsupported_result = validator.validate_candidate(unsupported)
+    assert unsupported_result.status == "pending_review"
+    assert "CONDITION_NOT_IN_EVIDENCE" in (
+        unsupported_result.error_codes
+    )
+
+    no_note = make_candidate(
+        row,
+        raw_value="10",
+        value_type="max",
+        unit="mV",
+        test_conditions="TJ = 25°C; IOUT = 200 mA",
+    )
+    no_note_result = validator.validate_candidate(no_note)
+    assert no_note_result.status == "pending_review"
+    assert "CONDITION_NOT_IN_EVIDENCE" in (
+        no_note_result.error_codes
+    )
+
+
+def test_condition_matching_rejects_numeric_prefix_and_wrong_inequality():
+    footnote = FootnoteEntry(
+        footnote_id="fn-p1-4",
+        marker="(4)",
+        page=1,
+        text="(4) Dropout is measured with IOUT = 0.5 mA.",
+        source_hash="fn-hash",
+        table_ids=[1],
+    )
+    index, store = make_index(
+        rows=[
+            [
+                "VDO | Dropout voltage (4)",
+                "TJ = 25°C",
+                "",
+                "",
+                "10",
+                "mV",
+            ]
+        ],
+        footnotes=[footnote],
+    )
+    validator = V2Validator(index, store)
+    row = store.get("ev-t1-r0")
+    note = store.get("ev-fn-fn-p1-4")
+
+    prefix = make_candidate(
+        row,
+        raw_value="10",
+        value_type="max",
+        unit="mV",
+        test_conditions="TJ = 25°C; IOUT = 0",
+        footnote=note,
+    )
+    prefix_result = validator.validate_candidate(prefix)
+    assert prefix_result.status == "pending_review"
+    assert "CONDITION_NOT_IN_EVIDENCE" in prefix_result.error_codes
+
+    wrong_inequality = make_candidate(
+        row,
+        raw_value="10",
+        value_type="max",
+        unit="mV",
+        test_conditions="TJ = 25°C; IOUT <= 0.5 mA",
+        footnote=note,
+    )
+    inequality_result = validator.validate_candidate(wrong_inequality)
+    assert inequality_result.status == "pending_review"
+    assert "CONDITION_NOT_IN_EVIDENCE" in (
+        inequality_result.error_codes
+    )
+
+    exact = make_candidate(
+        row,
+        raw_value="10",
+        value_type="max",
+        unit="mV",
+        test_conditions="TJ = 25°C; IOUT = 0.5 mA",
+        footnote=note,
+    )
+    exact_result = validator.validate_candidate(exact)
+    assert exact_result.status == "validated", exact_result.error_codes
+
+
+def test_absolute_maximum_section_is_excluded():
+    section = SectionEntry(
+        section_id="sec-p1-1",
+        title="6.1 Absolute Maximum Ratings",
+        page=1,
+        text="Absolute Maximum Ratings over operating free-air temperature",
+        source_hash="abs-max-hash",
+    )
+    index, store = make_index(
+        rows=[
+            [
+                "VIN | Input voltage",
+                "TJ = 25°C",
+                "",
+                "",
+                "6.5",
+                "V",
+            ]
+        ],
+        sections=[section],
+    )
+    validator = V2Validator(index, store)
+    candidate = make_candidate(
+        store.get("ev-t1-r0"),
+        parameter_name="input_voltage",
+        raw_value="6.5",
+        value_type="max",
+        unit="V",
+        test_conditions="TJ = 25°C",
+    )
+
+    result = validator.validate_candidate(
+        candidate,
+        expected_parameter_name="input_voltage",
+    )
+
+    assert result.status == "invalid"
+    assert "EXCLUDED_SOURCE_SECTION" in result.error_codes

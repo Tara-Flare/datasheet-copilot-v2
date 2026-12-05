@@ -1,0 +1,815 @@
+{
+  "source": "E2/E3 saved live-run candidates; reference replay input only",
+  "runs": {
+    "E2": [
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "1050",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 0.8 V ≤ VOUT < 1.0 V",
+        "evidence_ids": [
+          "ev-t9-r18",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "790",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 1.0 V ≤ VOUT < 1.2 V",
+        "evidence_ids": [
+          "ev-t9-r19",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "650",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 1.2 V ≤ VOUT < 1.5 V",
+        "evidence_ids": [
+          "ev-t9-r20",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "490",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 1.5 V ≤ VOUT < 1.8 V",
+        "evidence_ids": [
+          "ev-t9-r21",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "400",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 1.8 V ≤ VOUT < 2.5 V",
+        "evidence_ids": [
+          "ev-t9-r22",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "310",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 2.5 V ≤ VOUT < 3.3 V",
+        "evidence_ids": [
+          "ev-t9-r23",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "270",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 3.3 V ≤ VOUT ≤ 5.0 V",
+        "evidence_ids": [
+          "ev-t9-r24",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "1100",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 0.8 V ≤ VOUT < 1.0 V",
+        "evidence_ids": [
+          "ev-t9-r25",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "850",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 1.0 V ≤ VOUT < 1.2 V",
+        "evidence_ids": [
+          "ev-t9-r26",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "700",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 1.2 V ≤ VOUT < 1.5 V",
+        "evidence_ids": [
+          "ev-t9-r27",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "560",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 1.5 V ≤ VOUT < 1.8 V",
+        "evidence_ids": [
+          "ev-t9-r28",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "450",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 1.8 V ≤ VOUT < 2.5 V",
+        "evidence_ids": [
+          "ev-t9-r29",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "360",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 2.5 V ≤ VOUT < 3.3 V",
+        "evidence_ids": [
+          "ev-t9-r30-f0",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "310",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 3.3 V ≤ VOUT ≤ 5.0 V",
+        "evidence_ids": [
+          "ev-t9-r30-f1",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "input_voltage",
+        "raw_value": "1.5",
+        "unit": "V",
+        "value_type": "min",
+        "test_conditions": "over operating junction temperature range (unless otherwise noted)",
+        "evidence_ids": [
+          "ev-t7-r0",
+          "ev-sec-sec-p5-1"
+        ]
+      },
+      {
+        "parameter_name": "input_voltage",
+        "raw_value": "6.0",
+        "unit": "V",
+        "value_type": "max",
+        "test_conditions": "over operating junction temperature range (unless otherwise noted)",
+        "evidence_ids": [
+          "ev-t7-r0",
+          "ev-sec-sec-p5-1"
+        ]
+      },
+      {
+        "parameter_name": "output_voltage",
+        "raw_value": "0.8",
+        "unit": "V",
+        "value_type": "min",
+        "test_conditions": null,
+        "evidence_ids": [
+          "ev-t7-r2"
+        ]
+      },
+      {
+        "parameter_name": "output_voltage",
+        "raw_value": "5.0",
+        "unit": "V",
+        "value_type": "max",
+        "test_conditions": null,
+        "evidence_ids": [
+          "ev-t7-r2"
+        ]
+      },
+      {
+        "parameter_name": "quiescent_current",
+        "raw_value": "25",
+        "unit": "nA",
+        "value_type": "typ",
+        "test_conditions": "IOUT = 0 mA; TJ = 25°C",
+        "evidence_ids": [
+          "ev-t9-r8"
+        ]
+      },
+      {
+        "parameter_name": "quiescent_current",
+        "raw_value": "46",
+        "unit": "nA",
+        "value_type": "max",
+        "test_conditions": "IOUT = 0 mA; TJ = 25°C",
+        "evidence_ids": [
+          "ev-t9-r8"
+        ]
+      },
+      {
+        "parameter_name": "shutdown_current",
+        "raw_value": "3",
+        "unit": "nA",
+        "value_type": "typ",
+        "test_conditions": "VEN = 0 V, 1.5 V ≤ VIN ≤ 5.0 V, TJ = 25°C",
+        "evidence_ids": [
+          "ev-t9-r14"
+        ]
+      },
+      {
+        "parameter_name": "shutdown_current",
+        "raw_value": "10",
+        "unit": "nA",
+        "value_type": "max",
+        "test_conditions": "VEN = 0 V, 1.5 V ≤ VIN ≤ 5.0 V, TJ = 25°C",
+        "evidence_ids": [
+          "ev-t9-r14"
+        ]
+      }
+    ],
+    "E3": [
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "1050",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 0.8 V ≤ VOUT < 1.0 V",
+        "evidence_ids": [
+          "ev-t9-r18",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "790",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 1.0 V ≤ VOUT < 1.2 V",
+        "evidence_ids": [
+          "ev-t9-r19",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "650",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 1.2 V ≤ VOUT < 1.5 V",
+        "evidence_ids": [
+          "ev-t9-r20",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "490",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 1.5 V ≤ VOUT < 1.8 V",
+        "evidence_ids": [
+          "ev-t9-r21",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "400",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 1.8 V ≤ VOUT < 2.5 V",
+        "evidence_ids": [
+          "ev-t9-r22",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "310",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 2.5 V ≤ VOUT < 3.3 V",
+        "evidence_ids": [
+          "ev-t9-r23",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "270",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C | 3.3 V ≤ VOUT ≤ 5.0 V",
+        "evidence_ids": [
+          "ev-t9-r24",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "1100",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 0.8 V ≤ VOUT < 1.0 V",
+        "evidence_ids": [
+          "ev-t9-r25",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "850",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 1.0 V ≤ VOUT < 1.2 V",
+        "evidence_ids": [
+          "ev-t9-r26",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "700",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 1.2 V ≤ VOUT < 1.5 V",
+        "evidence_ids": [
+          "ev-t9-r27",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "560",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 1.5 V ≤ VOUT < 1.8 V",
+        "evidence_ids": [
+          "ev-t9-r28",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "450",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 1.8 V ≤ VOUT < 2.5 V",
+        "evidence_ids": [
+          "ev-t9-r29",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "360",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 2.5 V ≤ VOUT < 3.3 V",
+        "evidence_ids": [
+          "ev-t9-r30-f0",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "310",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C | 3.3 V ≤ VOUT ≤ 5.0 V",
+        "evidence_ids": [
+          "ev-t9-r30-f1",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "input_voltage",
+        "raw_value": "1.5",
+        "unit": "V",
+        "value_type": "min",
+        "test_conditions": "over operating junction temperature range (unless otherwise noted)",
+        "evidence_ids": [
+          "ev-t7-r0",
+          "ev-sec-sec-p5-1"
+        ]
+      },
+      {
+        "parameter_name": "input_voltage",
+        "raw_value": "6.0",
+        "unit": "V",
+        "value_type": "max",
+        "test_conditions": "over operating junction temperature range (unless otherwise noted)",
+        "evidence_ids": [
+          "ev-t7-r0",
+          "ev-sec-sec-p5-1"
+        ]
+      },
+      {
+        "parameter_name": "output_current",
+        "raw_value": "200",
+        "unit": "mA",
+        "value_type": "max",
+        "test_conditions": null,
+        "evidence_ids": [
+          "ev-t7-r3"
+        ]
+      },
+      {
+        "parameter_name": "output_current",
+        "raw_value": "0",
+        "unit": "mA",
+        "value_type": "min",
+        "test_conditions": null,
+        "evidence_ids": [
+          "ev-t7-r3"
+        ]
+      },
+      {
+        "parameter_name": "output_voltage",
+        "raw_value": "0.8",
+        "unit": "V",
+        "value_type": "min",
+        "test_conditions": null,
+        "evidence_ids": [
+          "ev-t7-r2"
+        ]
+      },
+      {
+        "parameter_name": "output_voltage",
+        "raw_value": "5.0",
+        "unit": "V",
+        "value_type": "max",
+        "test_conditions": null,
+        "evidence_ids": [
+          "ev-t7-r2"
+        ]
+      },
+      {
+        "parameter_name": "quiescent_current",
+        "raw_value": "25",
+        "unit": "nA",
+        "value_type": "typ",
+        "test_conditions": "IOUT = 0 mA | TJ = 25°C",
+        "evidence_ids": [
+          "ev-t9-r8"
+        ]
+      },
+      {
+        "parameter_name": "quiescent_current",
+        "raw_value": "46",
+        "unit": "nA",
+        "value_type": "max",
+        "test_conditions": "IOUT = 0 mA | TJ = 25°C",
+        "evidence_ids": [
+          "ev-t9-r8"
+        ]
+      },
+      {
+        "parameter_name": "shutdown_current",
+        "raw_value": "3",
+        "unit": "nA",
+        "value_type": "typ",
+        "test_conditions": "VEN = 0 V, 1.5 V ≤ VIN ≤ 5.0 V, TJ = 25°C",
+        "evidence_ids": [
+          "ev-t9-r14"
+        ]
+      },
+      {
+        "parameter_name": "shutdown_current",
+        "raw_value": "10",
+        "unit": "nA",
+        "value_type": "max",
+        "test_conditions": "VEN = 0 V, 1.5 V ≤ VIN ≤ 5.0 V, TJ = 25°C",
+        "evidence_ids": [
+          "ev-t9-r14"
+        ]
+      }
+    ]
+  },
+  "originals": {
+    "E2": [
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "1050",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 0.8 V ≤ VOUT < 1.0 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r18",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "790",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 1.0 V ≤ VOUT < 1.2 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r19",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "650",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 1.2 V ≤ VOUT < 1.5 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r20",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "490",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 1.5 V ≤ VOUT < 1.8 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r21",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "400",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 1.8 V ≤ VOUT < 2.5 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r22",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "310",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 2.5 V ≤ VOUT < 3.3 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r23",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "270",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 3.3 V ≤ VOUT ≤ 5.0 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r24",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "1100",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 0.8 V ≤ VOUT < 1.0 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r25",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "850",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 1.0 V ≤ VOUT < 1.2 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r26",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "700",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 1.2 V ≤ VOUT < 1.5 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r27",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "560",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 1.5 V ≤ VOUT < 1.8 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r28",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "450",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 1.8 V ≤ VOUT < 2.5 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r29",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "360",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 2.5 V ≤ VOUT < 3.3 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r30-f0",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "310",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 3.3 V ≤ VOUT ≤ 5.0 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r30-f1",
+          "ev-fn-fn-p7-4"
+        ]
+      }
+    ],
+    "E3": [
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "1050",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 0.8 V ≤ VOUT < 1.0 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r18",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "790",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 1.0 V ≤ VOUT < 1.2 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r19",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "650",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 1.2 V ≤ VOUT < 1.5 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r20",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "490",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 1.5 V ≤ VOUT < 1.8 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r21",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "400",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 1.8 V ≤ VOUT < 2.5 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r22",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "310",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 2.5 V ≤ VOUT < 3.3 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r23",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "270",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +85°C; 3.3 V ≤ VOUT ≤ 5.0 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r24",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "1100",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 0.8 V ≤ VOUT < 1.0 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r25",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "850",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 1.0 V ≤ VOUT < 1.2 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r26",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "700",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 1.2 V ≤ VOUT < 1.5 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r27",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "560",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 1.5 V ≤ VOUT < 1.8 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r28",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "450",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 1.8 V ≤ VOUT < 2.5 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r29",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "360",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 2.5 V ≤ VOUT < 3.3 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r30-f0",
+          "ev-fn-fn-p7-4"
+        ]
+      },
+      {
+        "parameter_name": "dropout_voltage",
+        "raw_value": "310",
+        "unit": "mV",
+        "value_type": "max",
+        "test_conditions": "TJ = -40°C to +125°C; 3.3 V ≤ VOUT ≤ 5.0 V; IOUT = 200 mA",
+        "evidence_ids": [
+          "ev-t9-r30-f1",
+          "ev-fn-fn-p7-4"
+        ]
+      }
+    ]
+  }
+}

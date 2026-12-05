@@ -196,12 +196,14 @@ def _agent_result(
     errors=None,
     status="CANDIDATE_READY",
     tool_trace=None,
+    schema_repair_attempts=0,
 ):
     return AgentResult(
         status=status,
         parameter_name="dropout_voltage",
         candidates=candidates,
         errors=list(errors or []),
+        schema_repair_attempts=schema_repair_attempts,
         tool_trace=list(tool_trace or []),
     )
 
@@ -304,6 +306,29 @@ def test_graph_validated_path_with_saved_real_e2e(tps7a02_tools):
     assert [
         result.evidence_ids[0] for result in verdict.validations[-2:]
     ] == ["ev-t9-r30-f0", "ev-t9-r30-f1"]
+
+
+def test_schema_repair_attempts_are_recorded_in_verdict(
+    tps7a02_tools,
+):
+    candidate = _candidate(tps7a02_tools)
+    agent = StubAgent(_agent_result(
+        [candidate],
+        schema_repair_attempts=1,
+    ))
+
+    state = run_parameter_state(
+        agent,
+        _validator(tps7a02_tools),
+        ParameterTask(
+            task_id="schema-repair-telemetry",
+            parameter_name="dropout_voltage",
+        ),
+    )
+    verdict = state["verdict"]
+
+    assert state["route"] == "succeeded"
+    assert verdict.schema_repair_attempts == 1
 
 
 def test_condition_missing_is_repaired(tps7a02_tools):
@@ -1271,6 +1296,42 @@ def test_footnote_missing_is_repaired_via_tool(tps7a02_tools):
     ]
     assert current.validation is not None
     assert current.validation.status == "validated"
+
+
+def test_footnote_repair_preserves_supported_extra_condition(
+    tps7a02_tools,
+):
+    conditions = (
+        "TJ = -40°C to +85°C | 0.8 V ≤ VOUT < 1.0 V; "
+        "IOUT = 200 mA"
+    )
+    candidate = _candidate(
+        tps7a02_tools,
+        conditions=conditions,
+        with_footnote=False,
+    )
+    agent = StubAgent(_agent_result([candidate]))
+
+    state = run_parameter_state(
+        agent,
+        _validator(tps7a02_tools),
+        ParameterTask(
+            task_id="footnote-preserve-condition",
+            parameter_name="dropout_voltage",
+        ),
+        tools=tps7a02_tools,
+    )
+    verdict = state["verdict"]
+
+    assert state["route"] == "succeeded"
+    assert verdict.summary.validated == 1
+    assert verdict.repair_rounds == 1
+    assert verdict.repair_history[0].action == "footnote"
+    repaired = verdict.candidates[0]
+    assert repaired.test_conditions == conditions
+    assert "ev-fn-fn-p7-4" in [
+        ref.evidence_id for ref in repaired.evidence_refs
+    ]
 
 
 def test_footnote_repair_no_match_exits_safely():

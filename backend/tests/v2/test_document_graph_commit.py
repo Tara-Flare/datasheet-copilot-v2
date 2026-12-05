@@ -48,7 +48,10 @@ from app.schemas.validation import (
     ValidationSummary,
 )
 from app.validation.gate import evaluate_quality_gate
-from app.validation.v2_validator import V2Validator
+from app.validation.v2_validator import (
+    V2Validator,
+    apply_validation_result,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -457,6 +460,105 @@ def _response(content=None, tool_calls=None, finish_reason="stop"):
 
 
 @pytest.mark.requires_data
+def test_footnote_condition_survives_commit_and_export(
+    tmp_path,
+    tps7a02_tools,
+):
+    store = tps7a02_tools.evidence_store
+    validator = V2Validator(
+        tps7a02_tools.document_index,
+        store,
+    )
+    conditions = (
+        "TJ = -40°C to +85°C | 0.8 V ≤ VOUT < 1.0 V; "
+        "IOUT = 200 mA"
+    )
+    candidate = ParameterCandidate(
+        parameter_name="dropout_voltage",
+        raw_name="VDO (MAX)",
+        raw_value="1050",
+        value_type="max",
+        unit="mV",
+        test_conditions=conditions,
+        candidate_id="footnote-condition-c1",
+        candidate_version=0,
+        evidence_refs=[
+            store.get("ev-t9-r18"),
+            store.get("ev-fn-fn-p7-4"),
+        ],
+    )
+    validation = validator.validate_candidate(
+        candidate,
+        expected_parameter_name="dropout_voltage",
+    )
+    assert validation.status == "validated", validation.error_codes
+    candidate = apply_validation_result(candidate, validation)
+
+    document_id = tps7a02_tools.document_index.document_id
+    task = ParameterTask(
+        task_id=f"{document_id}:dropout_voltage",
+        parameter_name="dropout_voltage",
+        document_id=document_id,
+    )
+    verdict = ParameterVerdict(
+        task_id=task.task_id,
+        parameter_name=task.parameter_name,
+        task_status="succeeded",
+        outcome="records_found",
+        candidates=[candidate],
+        validations=[validation],
+        summary=ValidationSummary(total=1, validated=1),
+    )
+    repo = SQLiteRepository(tmp_path / "business.sqlite")
+    repo.initialize()
+    service = CommitService(repo)
+    export_service = ExportService(repo, tmp_path / "exports")
+
+    def runner(parameter_task):
+        return verdict.model_copy(update={
+            "task_id": parameter_task.task_id,
+            "parameter_name": parameter_task.parameter_name,
+        })
+
+    final = run_document_task(
+        None,
+        validator,
+        DocumentRequest(
+            run_id="footnote-condition-commit",
+            document_id=document_id,
+            parameter_names=["dropout_voltage"],
+        ),
+        parameter_runner=runner,
+        commit_service=service,
+        export_service=export_service,
+    )
+
+    assert final.commit_result is not None
+    assert final.commit_result.committed_count == 1
+    records = repo.list_records(document_id)
+    assert len(records) == 1
+    record = records[0]
+    assert record.test_conditions == conditions
+    versions = repo.list_versions(record.record_id)
+    assert len(versions) == 1
+    evidence_ids = {
+        row["evidence_id"]
+        for row in repo.list_evidence(versions[0]["version_id"])
+    }
+    assert {"ev-t9-r18", "ev-fn-fn-p7-4"} <= evidence_ids
+
+    json_payload = json.loads(
+        Path(final.export_result.files["json"]).read_text(
+            encoding="utf-8"
+        )
+    )
+    exported = json_payload["records"][0]
+    assert exported["test_conditions"] == conditions
+    assert "ev-fn-fn-p7-4" in {
+        item["evidence_id"] for item in exported["evidence"]
+    }
+
+
 def test_tps7a02_14_records_commit_through_document_graph(
     tmp_path,
     tps7a02_tools,

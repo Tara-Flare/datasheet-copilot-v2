@@ -88,5 +88,6 @@ class AgentResult(BaseModel):
     latency_ms: float = 0.0
     final_response: str = ""
     errors: list[str] = Field(default_factory=list)
+    schema_repair_attempts: int = 0
     tool_trace: list[ToolCallTrace] = Field(default_factory=list)
     model_trace: list[ModelRequestTrace] = Field(default_factory=list)

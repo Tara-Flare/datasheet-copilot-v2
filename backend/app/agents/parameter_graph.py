@@ -403,6 +403,11 @@ def create_parameter_nodes(
                     "repair_actions_used",
                     0,
                 ),
+                schema_repair_attempts=(
+                    state.get("agent_result").schema_repair_attempts
+                    if state.get("agent_result") is not None
+                    else 0
+                ),
                 agent_tool_trace=(
                     list(state.get("agent_result").tool_trace)
                     if state.get("agent_result") is not None

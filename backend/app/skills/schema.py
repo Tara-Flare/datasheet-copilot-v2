@@ -59,6 +59,11 @@ class EvidenceSpec(BaseModel):
     allowed_kinds: list[str] = Field(
         default_factory=lambda: ["table_row", "footnote"]
     )
+    # Auxiliary evidence may explain a row but can never replace a primary
+    # table_row/footnote citation.
+    allowed_auxiliary_kinds: list[str] = Field(
+        default_factory=lambda: ["text"]
+    )
     require_table_row: bool = True
     require_footnote_when_marker: bool = True
     require_source_section: bool = True
@@ -103,6 +108,13 @@ class IdentityRule(BaseModel):
     reason_codes: list[str] = Field(default_factory=list)
     provisional: bool = False
     note: str = ""
+    # Conditional row-level aliases. These gates apply only when a source row
+    # name matches this rule; they never make the user-facing name canonical.
+    require_no_load: bool = False
+    require_enabled: bool = False
+    require_disabled: bool = False
+    excluded_row_keywords: list[str] = Field(default_factory=list)
+    excluded_condition_keywords: list[str] = Field(default_factory=list)
 
 
 class IdentityResolution(BaseModel):
@@ -221,6 +233,97 @@ class SkillManifest(BaseModel):
             reason_codes=["UNSUPPORTED_PARAMETER"],
         )
 
+    def resolve_row_identity(
+        self,
+        value: str,
+        conditions: str | None = None,
+        *,
+        context: str | None = None,
+    ) -> IdentityResolution:
+        """Resolve a source row name using conditional Skill aliases.
+
+        User-facing ``resolve_identity`` stays unchanged. This method is for
+        source-row identity only and requires all declared condition gates to
+        pass before an ambiguous row name can be treated as an alias.
+        """
+
+        normalized = _normalize_identity(value)
+        condition_text = _normalize_condition_text(conditions)
+        context_text = _normalize_condition_text(context)
+        enabled_text = ";".join(
+            value
+            for value in (condition_text, context_text)
+            if value
+        )
+        matches: list[tuple[int, IdentityRule]] = []
+        for rule in self.identity_rules:
+            for name in rule.names:
+                name_normalized = _normalize_identity(name)
+                if (
+                    name_normalized
+                    and name_normalized in normalized
+                ):
+                    matches.append((len(name_normalized), rule))
+        matches.sort(key=lambda item: item[0], reverse=True)
+
+        for _, rule in matches:
+            if rule.canonical_name is None:
+                return self.resolve_identity(value)
+
+            row_excluded = any(
+                _normalize_identity(keyword) in normalized
+                for keyword in rule.excluded_row_keywords
+            )
+            condition_excluded = any(
+                _normalize_condition_text(keyword) in condition_text
+                for keyword in rule.excluded_condition_keywords
+            )
+            gates_failed = row_excluded or condition_excluded
+            if (
+                not gates_failed
+                and rule.require_no_load
+                and not _condition_has_no_load(condition_text)
+            ):
+                gates_failed = True
+            if (
+                not gates_failed
+                and rule.require_disabled
+                and not _condition_has_disabled(condition_text)
+            ):
+                gates_failed = True
+            if (
+                not gates_failed
+                and rule.require_enabled
+                and not _condition_has_enabled(enabled_text)
+            ):
+                gates_failed = True
+
+            reasons = list(rule.reason_codes)
+            if gates_failed:
+                reasons.append("ROW_IDENTITY_CONDITION_NOT_MET")
+                return IdentityResolution(
+                    raw_name=value,
+                    normalized_name=normalized,
+                    canonical_name=rule.canonical_name,
+                    status="ambiguous",
+                    reason_codes=list(dict.fromkeys(reasons)),
+                    provisional=rule.provisional,
+                    boundary=rule.note,
+                )
+
+            reasons.append("CONDITIONAL_ROW_IDENTITY_ACCEPTED")
+            return IdentityResolution(
+                raw_name=value,
+                normalized_name=normalized,
+                canonical_name=rule.canonical_name,
+                status="alias",
+                reason_codes=list(dict.fromkeys(reasons)),
+                provisional=rule.provisional,
+                boundary=rule.note,
+            )
+
+        return self.resolve_identity(value)
+
     def is_excluded_source(self, text: str) -> bool:
         lowered = str(text or "").casefold()
         return any(
@@ -278,6 +381,68 @@ def _normalize_identity(value: str) -> str:
     text = text.replace("_", " ").replace("-", " ")
     text = re.sub(r"[^a-z0-9 ]+", " ", text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+def _normalize_condition_text(value: str | None) -> str:
+    text = str(value or "").casefold()
+    for source, target in (
+        ("≤", "<="),
+        ("≥", ">="),
+        ("–", "-"),
+        ("−", "-"),
+        ("µ", "u"),
+        ("μ", "u"),
+        ("|", ";"),
+        ("；", ";"),
+    ):
+        text = text.replace(source, target)
+    return re.sub(r"\s+", "", text)
+
+
+def _condition_has_no_load(text: str) -> bool:
+    compact = text.replace("-", "")
+    if any(
+        token in compact
+        for token in ("noload", "noloadcurrent")
+    ):
+        return True
+    return bool(re.search(
+        r"iout=0(?:\.0+)?(?:a|ma|ua|na)?(?![0-9.])",
+        text,
+    ))
+
+
+def _condition_has_disabled(text: str) -> bool:
+    if any(
+        token in text
+        for token in ("shutdown", "standby", "disabled")
+    ):
+        return True
+    return any(
+        token in text
+        for token in ("ven=0", "en=0")
+    )
+
+
+def _condition_has_enabled(text: str) -> bool:
+    """Require positive enabled-state evidence, not just absence of VEN=0."""
+
+    if _condition_has_disabled(text):
+        return False
+    return any(
+        token in text
+        for token in (
+            "enabled",
+            "ven=vin",
+            "en=vin",
+            "ven=1",
+            "en=1",
+            "ven=high",
+            "en=high",
+            "ven=on",
+            "en=on",
+        )
+    )
 
 
 class SkillNotFoundError(KeyError):

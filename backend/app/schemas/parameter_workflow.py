@@ -89,6 +89,7 @@ class ParameterVerdict(BaseModel):
     repair_history: list[RepairRecord] = Field(default_factory=list)
     repair_rounds: int = 0
     repair_actions_used: int = 0
+    schema_repair_attempts: int = 0
     agent_tool_trace: list[ToolCallTrace] = Field(default_factory=list)
     repair_tool_trace: list[ToolCallTrace] = Field(default_factory=list)
     summary: ValidationSummary = Field(default_factory=ValidationSummary)

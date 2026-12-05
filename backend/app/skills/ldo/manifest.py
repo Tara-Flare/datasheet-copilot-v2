@@ -38,6 +38,7 @@ def _conditions(guidance: str, **updates) -> ConditionSpec:
 def _evidence() -> EvidenceSpec:
     return EvidenceSpec(
         allowed_kinds=["table_row", "footnote"],
+        allowed_auxiliary_kinds=["text"],
         require_table_row=True,
         require_footnote_when_marker=True,
         require_source_section=True,
@@ -291,6 +292,21 @@ IDENTITY_RULES = [
             "Only no-load, enabled ground current may be treated as "
             "quiescent current; loaded/dropout ground current is not MVP."
         ),
+        require_no_load=True,
+        require_enabled=True,
+        excluded_row_keywords=[
+            "dropout",
+            "shutdown",
+            "standby",
+            "vs load",
+        ],
+        excluded_condition_keywords=[
+            "dropout",
+            "shutdown",
+            "standby",
+            "ven = 0",
+            "en = 0",
+        ],
     ),
     IdentityRule(
         names=[
@@ -353,14 +369,14 @@ IDENTITY_RULES = [
 
 LDO_SKILL = SkillManifest(
     skill_id="ldo",
-    skill_version="0.1.1",
+    skill_version="0.2.0",
     status="provisional",
     parameter_schema_version="1",
-    identity_version="1",
+    identity_version="2",
     unit_version="1",
-    condition_version="1",
-    prompt_version="2",
-    evaluator_version="2-validator",
+    condition_version="2",
+    prompt_version="3",
+    evaluator_version="3-validator",
     tool_policy_version="1",
     parameters=PARAMETERS,
     identity_rules=IDENTITY_RULES,

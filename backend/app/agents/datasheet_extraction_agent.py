@@ -34,6 +34,14 @@ from app.validation.v2_validator import (
 
 SYSTEM_PROMPT = get_ldo_skill().domain_prompt
 
+SCHEMA_REPAIR_PROMPT = (
+    "Your previous answer did not satisfy the required CandidatePayload JSON "
+    "schema. Return only one compact JSON object with the keys "
+    '"parameter_name" and "candidates". Every candidate must contain '
+    '"raw_value" and a non-empty "evidence_ids" list of real IDs obtained '
+    "from the tools. Do not add Markdown, explanations, or new evidence."
+)
+
 
 @dataclass(frozen=True)
 class AgentConfig:
@@ -44,6 +52,9 @@ class AgentConfig:
     timeout_seconds: float = 60.0
     thinking_mode: str | None = "disabled"
     parallel_tool_calls: bool = False
+    # At most one bounded JSON/schema repair request. It counts as a normal
+    # model request and settles through the existing budget ledger.
+    max_schema_repairs: int = 1
 
 
 @dataclass
@@ -246,7 +257,12 @@ class DatasheetExtractionAgent:
             skill=self.skill,
         )
 
-    def _request(self, messages: list[dict[str, Any]]) -> Any:
+    def _request(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tool_choice: str = "auto",
+    ) -> Any:
         extra_body: dict[str, Any] = {}
         if self.config.thinking_mode:
             extra_body["thinking"] = {"type": self.config.thinking_mode}
@@ -255,7 +271,7 @@ class DatasheetExtractionAgent:
             "model": self.model,
             "messages": messages,
             "tools": self.registry.openai_tools(),
-            "tool_choice": "auto",
+            "tool_choice": tool_choice,
             "max_tokens": self.config.max_tokens,
             "temperature": self.config.temperature,
             "timeout": self.config.timeout_seconds,
@@ -364,6 +380,13 @@ class DatasheetExtractionAgent:
         seen_call_ids: set[str] = set()
         model_requests = 0
         final_content = ""
+        final_payload: CandidatePayload | None = None
+        schema_repair_attempts = 0
+        schema_repair_active = False
+        max_schema_repairs = max(
+            0,
+            min(1, int(self.config.max_schema_repairs)),
+        )
         errors: list[str] = []
         tool_call_count = 0
         prompt_tokens = 0
@@ -391,6 +414,7 @@ class DatasheetExtractionAgent:
                 ),
                 final_response=final_content,
                 errors=errors,
+                schema_repair_attempts=schema_repair_attempts,
                 tool_trace=list(executor.trace),
                 model_trace=list(model_trace),
             )
@@ -439,7 +463,14 @@ class DatasheetExtractionAgent:
                 request_started = time.perf_counter()
 
                 try:
-                    response = self._request(messages)
+                    response = self._request(
+                        messages,
+                        tool_choice=(
+                            "none"
+                            if schema_repair_active
+                            else "auto"
+                        ),
+                    )
                 except Exception as exc:  # noqa: BLE001 - model boundary
                     if self.budget is not None and reservation is not None:
                         self.budget.settle_model_request(
@@ -552,11 +583,46 @@ class DatasheetExtractionAgent:
 
             trace_entry.tool_names = [call.name for call in calls]
 
+            if schema_repair_active and calls:
+                errors.extend([
+                    "CANDIDATE_INVALID",
+                    "SCHEMA_REPAIR_FAILED",
+                ])
+                return result("CANDIDATE_INVALID")
+
             if not calls:
                 if finish_reason != "stop":
                     errors.append("UNEXPECTED_FINISH_REASON")
                     return result("UNEXPECTED_FINISH_REASON")
-                final_content = _content(response)
+                candidate_text = _content(response)
+                try:
+                    candidate_payload = CandidatePayload.model_validate(
+                        _parse_final_json(candidate_text)
+                    )
+                except Exception:
+                    can_repair = (
+                        schema_repair_attempts < max_schema_repairs
+                        and attempts
+                        < self.config.max_model_requests
+                    )
+                    if not can_repair:
+                        errors.append("CANDIDATE_INVALID")
+                        if schema_repair_attempts:
+                            errors.append("SCHEMA_REPAIR_FAILED")
+                        return result("CANDIDATE_INVALID")
+                    schema_repair_attempts += 1
+                    schema_repair_active = True
+                    messages.append({
+                        "role": "assistant",
+                        "content": candidate_text,
+                    })
+                    messages.append({
+                        "role": "user",
+                        "content": SCHEMA_REPAIR_PROMPT,
+                    })
+                    continue
+                final_content = candidate_text
+                final_payload = candidate_payload
                 break
 
             if finish_reason != "tool_calls":
@@ -593,13 +659,11 @@ class DatasheetExtractionAgent:
             errors.append("BUDGET_EXHAUSTED")
             return result("BUDGET_EXHAUSTED")
 
-        try:
-            payload = CandidatePayload.model_validate(
-                _parse_final_json(final_content)
-            )
-        except Exception:
+        if final_payload is None:
             errors.append("CANDIDATE_INVALID")
             return result("CANDIDATE_INVALID")
+
+        payload = final_payload
 
         if payload.parameter_name != parameter_name:
             errors.append("PARAMETER_MISMATCH")
