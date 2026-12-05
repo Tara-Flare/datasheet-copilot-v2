@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.agents.parameter_repair import repair_candidate
 from app.parsing.evidence_store import EvidenceStore
 from app.schemas.candidate import ParameterCandidate
 from app.schemas.document import (
@@ -10,7 +11,10 @@ from app.schemas.document import (
     SectionEntry,
     TableEntry,
 )
-from app.validation.v2_validator import V2Validator
+from app.validation.v2_validator import (
+    V2Validator,
+    resolve_condition_context,
+)
 
 
 def make_index(
@@ -442,7 +446,28 @@ def _unlabeled_operating_index():
         ["VOUT", "Output voltage", "0.8", "", "5.0", "V"],
         ["IOUT", "Output current", "0", "", "200", "mA"],
     ]
-    return make_index(columns=columns, rows=rows)
+    section = SectionEntry(
+        section_id="sec-p1-1",
+        title="Recommended Operating Conditions",
+        page=1,
+        text=(
+            "Recommended Operating Conditions\n"
+            "over operating junction temperature range "
+            "(unless otherwise noted)"
+        ),
+        source_hash="operating-section-hash",
+    )
+    return make_index(
+        columns=columns,
+        rows=rows,
+        sections=[section],
+    )
+
+
+OPERATING_CONDITION = (
+    "over operating junction temperature range "
+    "(unless otherwise noted)"
+)
 
 
 def test_unlabeled_operating_rows_derive_parameter_identity():
@@ -471,7 +496,7 @@ def test_unlabeled_operating_rows_derive_parameter_identity():
             raw_value=value,
             value_type=value_type,
             unit=unit,
-            test_conditions=None,
+            test_conditions=OPERATING_CONDITION,
         )
         result = validator.validate_candidate(
             candidate,
@@ -897,3 +922,202 @@ def test_absolute_maximum_section_is_excluded():
 
     assert result.status == "invalid"
     assert "EXCLUDED_SOURCE_SECTION" in result.error_codes
+
+
+def test_no_condition_evidence_is_pending():
+    columns = ["", "", "MIN", "NOM", "MAX", "UNIT"]
+    rows = [["VIN", "Input voltage", "1.5", "", "6.0", "V"]]
+    index, store = make_index(columns=columns, rows=rows)
+    validator = V2Validator(index, store)
+    candidate = make_candidate(
+        store.get("ev-t1-r0"),
+        parameter_name="input_voltage",
+        raw_value="6.0",
+        value_type="max",
+        unit="V",
+        test_conditions=None,
+    )
+
+    result = validator.validate_candidate(
+        candidate,
+        expected_parameter_name="input_voltage",
+    )
+
+    assert result.status == "pending_review"
+    assert "CONDITION_MISSING" in result.error_codes
+
+
+def test_condition_context_inherits_table_section_and_footnote():
+    section = SectionEntry(
+        section_id="sec-p1-1",
+        title="6.5 Electrical Characteristics",
+        page=1,
+        text=(
+            "6.5 Electrical Characteristics\n"
+            "Specified at TJ = 25°C, IOUT = 1 mA, VEN = VIN\n"
+            "PARAMETER TEST CONDITIONS MIN TYP MAX UNIT"
+        ),
+        source_hash="electrical-hash",
+    )
+    footnote = FootnoteEntry(
+        footnote_id="fn-p1-4",
+        marker="(4)",
+        page=1,
+        text="(4) Dropout measured with IOUT = 200 mA.",
+        source_hash="fn-hash",
+        table_ids=[1],
+    )
+    index, store = make_index(
+        rows=[
+            [
+                "VDO | Dropout voltage (4)",
+                "TJ = 25°C",
+                "",
+                "",
+                "10",
+                "mV",
+            ]
+        ],
+        sections=[section],
+        footnotes=[footnote],
+    )
+    context = resolve_condition_context(
+        index,
+        store.get("ev-t1-r0"),
+        [store.get("ev-fn-fn-p1-4")],
+    )
+
+    assert context.row_conditions == "TJ = 25°C"
+    assert "Specified at" in (context.table_conditions or "")
+    assert "IOUT = 200 mA" in context.footnote_atoms
+    assert "IOUT = 200 mA" in (context.effective_conditions or "")
+    assert "row" in context.sources
+    assert any(
+        source.startswith("footnote:")
+        for source in context.sources
+    )
+    assert context.conflicts == []
+
+
+def test_condition_context_inherits_roc_section_defaults():
+    index, store = _unlabeled_operating_index()
+    context = resolve_condition_context(
+        index,
+        store.get("ev-t1-r0"),
+    )
+
+    assert context.row_conditions is None
+    assert "over operating junction temperature range" in (
+        context.table_conditions or ""
+    )
+    assert context.effective_conditions == context.table_conditions
+    assert context.conflicts == []
+
+
+def test_condition_conflict_is_non_repairable():
+    footnotes = [
+        FootnoteEntry(
+            footnote_id="fn-p1-4",
+            marker="(4)",
+            page=1,
+            text="(4) Measured with IOUT = 200 mA.",
+            source_hash="fn4-hash",
+            table_ids=[1],
+        ),
+        FootnoteEntry(
+            footnote_id="fn-p1-5",
+            marker="(5)",
+            page=1,
+            text="(5) Measured with IOUT = 500 mA.",
+            source_hash="fn5-hash",
+            table_ids=[1],
+        ),
+    ]
+    index, store = make_index(
+        rows=[
+            [
+                "VDO | Dropout voltage",
+                "TJ = 25°C",
+                "",
+                "",
+                "10",
+                "mV",
+            ]
+        ],
+        footnotes=footnotes,
+    )
+    evidence = store.get("ev-t1-r0")
+    candidate = make_candidate(
+        evidence,
+        raw_value="10",
+        value_type="max",
+        unit="mV",
+        test_conditions="TJ = 25°C",
+        extra_evidence=[
+            store.get("ev-fn-fn-p1-4"),
+            store.get("ev-fn-fn-p1-5"),
+        ],
+    )
+    validator = V2Validator(index, store)
+
+    result = validator.validate_candidate(candidate)
+
+    assert result.status == "pending_review"
+    assert "CONDITION_CONFLICT" in result.error_codes
+    decision = repair_candidate(
+        candidate,
+        result,
+        evidence,
+        document_index=index,
+    )
+    assert decision.status == "not_repairable"
+
+
+def test_condition_inheritance_rejects_mismatched_section():
+    section = SectionEntry(
+        section_id="sec-p1-1",
+        title="Recommended Operating Conditions",
+        page=1,
+        text=(
+            "Recommended Operating Conditions\n"
+            "over operating junction temperature range "
+            "(unless otherwise noted)"
+        ),
+        source_hash="roc-hash",
+    )
+    other = SectionEntry(
+        section_id="sec-p2-1",
+        title="Unrelated section",
+        page=2,
+        text="Unrelated conditions IOUT = 1 A",
+        source_hash="other-hash",
+    )
+    columns = ["", "", "MIN", "NOM", "MAX", "UNIT"]
+    index, store = make_index(
+        columns=columns,
+        rows=[["VIN", "Input voltage", "1.5", "", "6.0", "V"]],
+        sections=[section, other],
+    )
+    validator = V2Validator(index, store)
+    tampered = store.get("ev-t1-r0").model_copy(
+        update={"section_id": "sec-p2-1"}
+    )
+    candidate = make_candidate(
+        tampered,
+        parameter_name="input_voltage",
+        raw_value="6.0",
+        value_type="max",
+        unit="V",
+        test_conditions=(
+            "over operating junction temperature range "
+            "(unless otherwise noted)"
+        ),
+    )
+
+    result = validator.validate_candidate(
+        candidate,
+        expected_parameter_name="input_voltage",
+    )
+
+    assert result.status == "invalid"
+    assert "SOURCE_SECTION_MISMATCH" in result.error_codes

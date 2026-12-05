@@ -23,10 +23,16 @@ def _validator():
             TableEntry(
                 table_id=1,
                 page_numbers=[1],
-                columns=["PARAMETER", "MIN", "MAX", "UNIT"],
-                rows=[["dropout_voltage", "", "1", "V"]],
+                columns=[
+                    "PARAMETER",
+                    "TEST CONDITIONS",
+                    "MIN",
+                    "MAX",
+                    "UNIT",
+                ],
+                rows=[["dropout_voltage", "TJ = 25°C", "", "1", "V"]],
                 row_count=1,
-                column_count=4,
+                column_count=5,
                 source_hash="table-hash",
             )
         ],
@@ -42,6 +48,7 @@ def _candidate(store, *, raw_value="1", version=1, review_status=None):
         raw_value=raw_value,
         value_type="max",
         unit="V",
+        test_conditions="TJ = 25°C",
         candidate_id="c1",
         candidate_version=version,
         evidence_refs=[store.get("ev-t1-r0")],

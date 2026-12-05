@@ -373,7 +373,8 @@ def test_condition_missing_is_repaired(tps7a02_tools):
     current = verdict.candidates[0]
     original = verdict.original_candidates[0]
     assert current.test_conditions == (
-        "TJ = -40°C to +85°C | 0.8 V ≤ VOUT < 1.0 V"
+        "TJ = -40°C to +85°C | 0.8 V ≤ VOUT < 1.0 V | "
+        "IOUT = 200 mA"
     )
     assert current.candidate_version == 1
     assert original.test_conditions is None
@@ -1096,7 +1097,8 @@ def test_two_repair_rounds_exhausted(tps7a02_tools):
     original = verdict.original_candidates[0]
     assert current.candidate_version == 2
     assert current.test_conditions == (
-        "TJ = -40°C to +85°C | 0.8 V ≤ VOUT < 1.0 V"
+        "TJ = -40°C to +85°C | 0.8 V ≤ VOUT < 1.0 V | "
+        "IOUT = 200 mA"
     )
     assert current.unit == "mV"
     assert current.raw_value == "9999"

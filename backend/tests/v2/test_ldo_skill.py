@@ -41,7 +41,7 @@ def test_load_ldo_skill_contract():
     skill = load_skill("ldo")
 
     assert skill.skill_id == "ldo"
-    assert skill.skill_version == "0.2.0"
+    assert skill.skill_version == "0.3.0"
     assert skill.status == "provisional"
     assert skill.parameter_names == (
         "input_voltage",
@@ -61,9 +61,9 @@ def test_load_ldo_skill_contract():
     assert skill.parameter_schema_version == "1"
     assert skill.identity_version == "2"
     assert skill.unit_version == "1"
-    assert skill.condition_version == "2"
-    assert skill.prompt_version == "3"
-    assert skill.evaluator_version == "3-validator"
+    assert skill.condition_version == "3"
+    assert skill.prompt_version == "4"
+    assert skill.evaluator_version == "4-validator"
 
     for name in skill.parameter_names:
         definition = skill.get_parameter(name)
@@ -179,7 +179,7 @@ def test_planner_uses_skill_aliases_and_versions():
 
     plan = state["plan"]
     assert plan.skill_id == "ldo"
-    assert plan.skill_version == "0.2.0"
+    assert plan.skill_version == "0.3.0"
     assert [task.parameter_name for task in plan.tasks] == [
         "dropout_voltage",
         "input_voltage",
@@ -234,7 +234,7 @@ def test_agent_prompt_is_injected_from_skill():
 
     system = completions.calls[0]["messages"][0]["content"]
     user = completions.calls[0]["messages"][1]["content"]
-    assert "LDO Skill ldo@0.2.0" in system
+    assert "LDO Skill ldo@0.3.0" in system
     assert "Canonical parameter: dropout_voltage" in system
     assert "Absolute Maximum" in system
     assert "dropout_voltage" in user

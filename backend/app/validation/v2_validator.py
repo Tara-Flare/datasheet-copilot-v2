@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from dataclasses import dataclass
 from typing import Any
 
 from app.parsing.evidence_store import EvidenceStoreError
@@ -159,6 +160,208 @@ def _section_header_text(text: str) -> str:
     return source[:1200]
 
 
+CONDITION_ATOM_RE = re.compile(
+    r"([A-Za-z][A-Za-z0-9_()/]*)\s*"
+    r"(<=|>=|≤|≥|=|<|>)\s*([^,;]+)"
+)
+FOOTNOTE_CONDITION_VARS = {
+    "IOUT",
+    "IIN",
+    "VIN",
+    "VEN",
+    "EN",
+    "TJ",
+    "TA",
+    "TEMP",
+    "LOAD",
+}
+
+
+@dataclass(frozen=True)
+class ConditionContext:
+    row_conditions: str | None
+    table_conditions: str | None
+    section_conditions: str | None
+    footnote_atoms: list[str]
+    effective_conditions: str | None
+    sources: list[str]
+    conflicts: list[str]
+
+
+def _clean_condition_value(value: str) -> str:
+    text = re.split(
+        r"\((?:unless|note|typical)",
+        str(value or ""),
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
+    return text.strip(" .")
+
+
+def _condition_atoms(
+    text: str,
+    *,
+    variables: set[str] | None = None,
+) -> list[str]:
+    atoms: list[str] = []
+    for line in str(text or "").splitlines():
+        for match in CONDITION_ATOM_RE.finditer(line):
+            variable = match.group(1).strip()
+            if variables is not None and variable.upper() not in variables:
+                continue
+            value = _clean_condition_value(match.group(3))
+            if not value:
+                continue
+            atom = f"{variable} {match.group(2).strip()} {value}"
+            if atom not in atoms:
+                atoms.append(atom)
+    return atoms
+
+
+def _atom_variable(atom: str) -> str | None:
+    match = CONDITION_ATOM_RE.match(atom)
+    if match is None:
+        return None
+    return match.group(1).strip().upper()
+
+
+def _container_condition_text(section) -> str | None:
+    header = _section_header_text(getattr(section, "text", ""))
+    lines = [line.strip() for line in header.splitlines() if line.strip()]
+    title = str(getattr(section, "title", "") or "").strip()
+    if lines and normalize_comparison(lines[0]) == normalize_comparison(
+        title
+    ):
+        lines = lines[1:]
+    text = " ".join(lines)
+    text = re.split(
+        r"Typical values?\b",
+        text,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
+    return text.strip() or None
+
+
+def resolve_condition_context(
+    document_index,
+    evidence: EvidenceRef,
+    cited_refs=(),
+) -> ConditionContext:
+    """Resolve evidence-backed conditions by scope.
+
+    Precedence is row > table context > section context. Footnote atoms are
+    appended only when cited, table-bound, and non-conflicting. No condition is
+    invented when no evidence source exists.
+    """
+
+    row_conditions = str(evidence.test_conditions or "").strip() or None
+    table_conditions: str | None = None
+    section_conditions: str | None = None
+    table_source: str | None = None
+    section_source: str | None = None
+
+    if document_index is not None:
+        if evidence.table_id is not None:
+            table = document_index.get_table(evidence.table_id)
+            if table is not None and table.section_id:
+                section = document_index.get_section(table.section_id)
+                if section is not None:
+                    table_conditions = _container_condition_text(section)
+                    if table_conditions:
+                        table_source = f"table:{table.section_id}"
+        if evidence.section_id:
+            section = document_index.get_section(evidence.section_id)
+            if section is not None:
+                section_conditions = _container_condition_text(section)
+                if section_conditions:
+                    section_source = f"section:{evidence.section_id}"
+
+    base = row_conditions or table_conditions or section_conditions
+    sources: list[str] = []
+    if row_conditions:
+        sources.append("row")
+    elif table_conditions:
+        sources.append(table_source or "table")
+    elif section_conditions:
+        sources.append(section_source or "section")
+
+    footnote_atoms: list[str] = []
+    footnote_sources: list[str] = []
+    seen_atoms: set[str] = set()
+    for ref in cited_refs or ():
+        if getattr(ref, "kind", None) != "footnote":
+            continue
+        atoms = _condition_atoms(
+            getattr(ref, "text", "") or "",
+            variables=FOOTNOTE_CONDITION_VARS,
+        )
+        for atom in atoms:
+            key = normalize_comparison(atom)
+            if key in seen_atoms:
+                continue
+            seen_atoms.add(key)
+            footnote_atoms.append(atom)
+            footnote_sources.append(
+                f"footnote:{getattr(ref, 'evidence_id', '')}"
+            )
+
+    base_by_var: dict[str, set[str]] = defaultdict(set)
+    for atom in _condition_atoms(base or ""):
+        variable = _atom_variable(atom)
+        if variable:
+            base_by_var[variable].add(normalize_comparison(atom))
+    footnote_by_var: dict[str, set[str]] = defaultdict(set)
+    for atom in footnote_atoms:
+        variable = _atom_variable(atom)
+        if variable:
+            footnote_by_var[variable].add(normalize_comparison(atom))
+
+    conflicts: list[str] = []
+    for variable, values in footnote_by_var.items():
+        if len(values) > 1:
+            conflicts.append(f"CONDITION_CONFLICT:{variable}")
+        if (
+            variable in base_by_var
+            and values != base_by_var[variable]
+        ):
+            conflicts.append(f"CONDITION_CONFLICT:{variable}")
+    conflict_vars = {
+        item.split(":", 1)[1]
+        for item in conflicts
+    }
+    effective = base
+    appended_footnote = False
+    for atom in footnote_atoms:
+        variable = _atom_variable(atom)
+        if variable in conflict_vars:
+            continue
+        if effective and normalize_comparison(atom) in (
+            normalize_comparison(effective)
+        ):
+            continue
+        effective = (
+            f"{effective} | {atom}"
+            if effective
+            else atom
+        )
+        appended_footnote = True
+    if appended_footnote:
+        for source in footnote_sources:
+            if source not in sources:
+                sources.append(source)
+
+    return ConditionContext(
+        row_conditions=row_conditions,
+        table_conditions=table_conditions,
+        section_conditions=section_conditions,
+        footnote_atoms=footnote_atoms,
+        effective_conditions=effective,
+        sources=sources,
+        conflicts=list(dict.fromkeys(conflicts)),
+    )
+
+
 def _source_text(evidence: EvidenceRef) -> str:
     return " ".join(
         value
@@ -273,7 +476,12 @@ class V2Validator:
                 issues,
             )
             self._check_unit(candidate, evidence, issues, definition)
-            self._check_conditions(candidate, evidence, issues)
+            self._check_conditions(
+                candidate,
+                evidence,
+                issues,
+                definition,
+            )
             self._check_order(evidence, issues)
             self._check_footnotes(candidate, evidence, issues, definition)
             self._check_variants(candidate, evidence, issues)
@@ -463,6 +671,18 @@ class V2Validator:
                 "error",
             )
             return
+
+        if (
+            evidence.section_id
+            and table.section_id
+            and evidence.section_id != table.section_id
+        ):
+            _append_issue(
+                issues,
+                "SOURCE_SECTION_MISMATCH",
+                "Evidence section does not match the source table section",
+                "error",
+            )
 
         section_text = ""
         if evidence.section_id:
@@ -956,16 +1176,50 @@ class V2Validator:
         candidate: ParameterCandidate,
         evidence: EvidenceRef,
         issues: list[ValidationIssue],
+        definition: ParameterDefinition | None,
     ) -> None:
+        context = resolve_condition_context(
+            self.document_index,
+            evidence,
+            candidate.evidence_refs,
+        )
+        if context.conflicts:
+            _append_issue(
+                issues,
+                "CONDITION_CONFLICT",
+                "; ".join(context.conflicts),
+            )
+
         candidate_clauses = set(
             condition_clauses(candidate.test_conditions)
         )
-        primary_clauses = set(
-            condition_clauses(evidence.test_conditions)
+        required_text = (
+            context.row_conditions
+            or context.table_conditions
+            or context.section_conditions
         )
+        required_clauses = set(condition_clauses(required_text))
+
+        allowed_text = normalize_comparison(" ".join(
+            value
+            for value in (
+                context.row_conditions,
+                context.table_conditions,
+                context.section_conditions,
+                *(
+                    ref.text
+                    for ref in candidate.evidence_refs
+                    if ref.kind in {"footnote", "text"}
+                ),
+            )
+            if value
+        ))
 
         if not candidate_clauses:
-            if primary_clauses:
+            if required_clauses or (
+                definition is not None
+                and definition.conditions.required
+            ):
                 _append_issue(
                     issues,
                     "CONDITION_MISSING",
@@ -973,29 +1227,23 @@ class V2Validator:
                 )
             return
 
-        auxiliary_text = " ".join(
-            normalize_comparison(ref.text)
-            for ref in candidate.evidence_refs
-            if ref.kind in {"footnote", "text"}
-        )
-
-        if not primary_clauses:
+        if not required_clauses:
             unsupported = [
                 clause
                 for clause in candidate_clauses
-                if not _clause_in_text(clause, auxiliary_text)
+                if not _clause_in_text(clause, allowed_text)
             ]
             if unsupported:
                 _append_issue(
                     issues,
                     "CONDITION_NOT_IN_EVIDENCE",
                     "Candidate conditions are not present in the cited "
-                    "row or auxiliary evidence",
+                    "row, table, section or footnote evidence",
                 )
             return
 
-        if not primary_clauses.issubset(candidate_clauses):
-            if candidate_clauses.issubset(primary_clauses):
+        if not required_clauses.issubset(candidate_clauses):
+            if candidate_clauses.issubset(required_clauses):
                 _append_issue(
                     issues,
                     "CONDITION_PARTIAL",
@@ -1012,15 +1260,15 @@ class V2Validator:
 
         unsupported = [
             clause
-            for clause in candidate_clauses - primary_clauses
-            if not _clause_in_text(clause, auxiliary_text)
+            for clause in candidate_clauses - required_clauses
+            if not _clause_in_text(clause, allowed_text)
         ]
         if unsupported:
             _append_issue(
                 issues,
                 "CONDITION_NOT_IN_EVIDENCE",
                 "Candidate adds a condition not supported by the cited "
-                "row or auxiliary evidence",
+                "row, table, section or footnote evidence",
             )
 
     # ------------------------------------------------------------------

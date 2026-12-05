@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agents.parameter_repair import repair_candidate
 from app.schemas.candidate import ParameterCandidate
 from app.validation.v2_validator import V2Validator
 
@@ -58,12 +59,35 @@ def test_saved_e2_e3_candidates_all_validate_after_fixes(
                     candidate,
                     expected_parameter_name=entry["parameter_name"],
                 )
+                if result.status != "validated":
+                    evidence = next(
+                        (
+                            ref for ref in candidate.evidence_refs
+                            if ref.kind == "table_row"
+                        ),
+                        None,
+                    )
+                    decision = repair_candidate(
+                        candidate,
+                        result,
+                        evidence,
+                        document_index=validator.document_index,
+                    )
+                    if decision.candidate is not None:
+                        candidate = decision.candidate
+                        result = validator.validate_candidate(
+                            candidate,
+                            expected_parameter_name=entry[
+                                "parameter_name"
+                            ],
+                        )
                 assert result.status == "validated", (
                     group,
                     run_name,
                     entry,
                     result.error_codes,
                 )
+                assert str(candidate.test_conditions or "").strip()
                 checked += 1
 
     assert checked == 74

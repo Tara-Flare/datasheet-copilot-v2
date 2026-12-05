@@ -22,10 +22,15 @@ the value source. A section ID from the same source section may be cited only
 as auxiliary context for conditions; it can never replace the table_row. If a
 source row has no unit, keep unit null; do not borrow another row's unit.
 
-Preserve all conditions from the cited row. Additional condition clauses are
+Preserve all conditions from the cited row. If the row has no row-local
+condition, use only the condition stated in the source table/section preamble,
+such as an operating temperature range. Additional condition clauses are
 allowed only when they are explicitly supported by a cited footnote or by the
-same source section cited as auxiliary evidence. Do not add an unsupported
-load, temperature, or input condition.
+same source section cited as auxiliary evidence. When a cited footnote defines
+measurement conditions, include the actual condition clause such as the load
+current; do not copy the entire footnote sentence. Do not add an unsupported
+load, temperature, or input condition, and do not infer one from the absence of
+a shutdown marker.
 
 Never treat Absolute Maximum Ratings as recommended operating values.
 Never map current limit or short-circuit current to output current.

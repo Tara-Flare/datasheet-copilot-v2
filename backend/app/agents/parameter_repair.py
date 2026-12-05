@@ -23,6 +23,7 @@ from app.validation.v2_validator import (
     available_value_fields,
     normalize_comparison,
     normalize_value_type,
+    resolve_condition_context,
 )
 
 
@@ -61,7 +62,9 @@ NON_REPAIRABLE_CODES = {
     "AUXILIARY_EVIDENCE_HASH_MISMATCH",
     "AUXILIARY_EVIDENCE_SECTION_MISMATCH",
     "AUXILIARY_EVIDENCE_PAGE_MISMATCH",
+    "CONDITION_CONFLICT",
     "EXCLUDED_SOURCE_SECTION",
+    "SOURCE_SECTION_MISMATCH",
     "SOURCE_LOCATION_MISSING",
     "SOURCE_TABLE_NOT_FOUND",
     "SOURCE_PAGE_MISMATCH",
@@ -354,6 +357,8 @@ def repair_candidate(
     candidate: ParameterCandidate,
     validation: ValidationResult,
     evidence,
+    *,
+    document_index=None,
 ) -> RepairDecision:
     codes = list(validation.error_codes)
     if (
@@ -377,6 +382,21 @@ def repair_candidate(
     if any(code in CONDITION_CODES for code in codes):
         action = "conditions"
         new_conditions = evidence.test_conditions
+        if document_index is not None:
+            context = resolve_condition_context(
+                document_index,
+                evidence,
+                candidate.evidence_refs,
+            )
+            if context.conflicts:
+                return RepairDecision(
+                    status="not_repairable",
+                    action=action,
+                    before=before,
+                    after=before,
+                    error_codes=codes,
+                )
+            new_conditions = context.effective_conditions
         if new_conditions == candidate.test_conditions:
             return RepairDecision(
                 status="no_change",
@@ -536,7 +556,16 @@ def repair_round(
             if decision.status == "budget_exhausted":
                 tool_budget_exhausted = True
         else:
-            decision = repair_candidate(candidate, result, evidence)
+            decision = repair_candidate(
+                candidate,
+                result,
+                evidence,
+                document_index=(
+                    validator.document_index
+                    if validator is not None
+                    else None
+                ),
+            )
 
         history.append(
             RepairRecord(
