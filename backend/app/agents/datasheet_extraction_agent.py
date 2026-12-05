@@ -240,12 +240,6 @@ class DatasheetExtractionAgent:
         self.retry_policy = retry_policy
         self.budget_scope = budget_scope
         self.registry = ToolRegistry(tools, skill=self.skill)
-        self.executor = ToolExecutor(
-            self.registry,
-            max_calls=self.config.max_tool_calls,
-            budget=budget,
-            budget_scope=budget_scope,
-        )
         self.validator = V2Validator(
             tools.document_index,
             tools.evidence_store,
@@ -271,12 +265,32 @@ class DatasheetExtractionAgent:
             kwargs["extra_body"] = extra_body
         return self.client.chat.completions.create(**kwargs)
 
+    def _executor_for_task(
+        self,
+        parameter_name: str,
+    ) -> ToolExecutor:
+        """Create task-local trace, evidence and tool-budget state."""
+
+        scope = f"{self.budget_scope}:{parameter_name}"
+        return ToolExecutor(
+            self.registry,
+            max_calls=self.config.max_tool_calls,
+            budget=self.budget,
+            budget_scope=scope,
+        )
+
     def _resolve_logical_evidence(
         self,
         evidence_id: str,
         draft: CandidateDraft,
+        executor: ToolExecutor,
     ):
-        """Resolve a legacy merged-row ID only when one fragment matches."""
+        """Resolve a fetched legacy merged-row ID to one fragment.
+
+        A merged row ID is accepted only for fragments already returned to
+        the current task. It can never be used to reach an unfetched sibling
+        fragment of the same physical row.
+        """
 
         match = re.fullmatch(r"ev-t(\d+)-r(\d+)", evidence_id)
         if match is None:
@@ -292,33 +306,46 @@ class DatasheetExtractionAgent:
         if not fragments:
             return None
 
-        matched = []
+        fetched = []
         for fragment in fragments:
             fragment_id = (
                 f"ev-t{table_id}-r{row_index}"
                 f"-f{fragment.fragment_index}"
             )
-            evidence = self.tools.evidence_store.get(fragment_id)
+            if fragment_id in executor.evidence:
+                fetched.append(
+                    executor.evidence[fragment_id]
+                )
+
+        if not fetched:
+            return None
+
+        # A parent row ID may resolve only to a fragment that this task
+        # already obtained. It cannot be used to reach an unfetched sibling.
+        matched = [
+            evidence
+            for evidence in fetched
             if fragment_matches_candidate(
                 evidence,
                 raw_value=draft.raw_value,
                 unit=draft.unit,
                 test_conditions=draft.test_conditions,
-            ):
-                matched.append(evidence)
-
+            )
+        ]
         if len(matched) == 1:
             return matched[0]
 
-        # The citation is ambiguous or does not match a confirmed fragment.
-        # Keep the original merged row so the normal validator can mark it
-        # pending_review instead of dropping the candidate.
+        # Fall back to the physical merged row only when the task fetched the
+        # complete fragment set. Partial-row context must not be guessed.
+        if len(fetched) != len(fragments):
+            return None
         return self.tools.evidence_store.physical_row_evidence(
             table_id,
             row_index,
         )
 
     def run(self, parameter_name: str = "dropout_voltage") -> AgentResult:
+        executor = self._executor_for_task(parameter_name)
         messages = [
             {
                 "role": "system",
@@ -364,7 +391,7 @@ class DatasheetExtractionAgent:
                 ),
                 final_response=final_content,
                 errors=errors,
-                tool_trace=list(self.executor.trace),
+                tool_trace=list(executor.trace),
                 model_trace=list(model_trace),
             )
 
@@ -540,7 +567,7 @@ class DatasheetExtractionAgent:
 
             for call in calls:
                 tool_call_count += 1
-                tool_result = self.executor.execute(
+                tool_result = executor.execute(
                     call.name,
                     call.arguments,
                 )
@@ -588,11 +615,12 @@ class DatasheetExtractionAgent:
         for draft in payload.candidates:
             refs_by_id = {}
             for evidence_id in draft.evidence_ids:
-                evidence = self.executor.evidence.get(evidence_id)
+                evidence = executor.evidence.get(evidence_id)
                 if evidence is None:
                     evidence = self._resolve_logical_evidence(
                         evidence_id,
                         draft,
+                        executor,
                     )
                 if evidence is None:
                     missing_evidence.append(evidence_id)

@@ -28,9 +28,13 @@ no-load, enabled conditions.
 
 Final answer: one compact JSON object only, no Markdown, no explanation, no
 repetition of table rows or columns. The first character must be "{" and the
-last must be "}". Use exactly these keys; omit optional fields when null:
+last must be "}". Use exactly these keys; omit optional fields when null.
 
-{"parameter_name":"dropout_voltage","candidates":[{"raw_name":"VDO","raw_value":"1050","value_type":"max","unit":"mV","test_conditions":"TJ=-40°C to +85°C; 0.8V<=VOUT<1.0V","evidence_ids":["ev-t9-r18","ev-fn-fn-p7-4"]}]}
+The following is a completely fictional format example. Its values, condition
+and evidence IDs are placeholders, not data from any real datasheet. Replace
+them with the actual requested parameter and evidence IDs obtained from tools:
+
+{"parameter_name":"dropout_voltage","candidates":[{"raw_name":"VDO_EXAMPLE","raw_value":"123","value_type":"max","unit":"mV","test_conditions":"TJ = 25°C; VOUT = 1.8 V","evidence_ids":["ev-t99-r0","ev-fn-fn-p99-1"]}]}
 
 Do not include notes, page, table_id, source_hash, text, raw_fields, or cells
 in the final JSON. The server already has the full EvidenceRef.

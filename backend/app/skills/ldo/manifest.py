@@ -353,13 +353,13 @@ IDENTITY_RULES = [
 
 LDO_SKILL = SkillManifest(
     skill_id="ldo",
-    skill_version="0.1.0",
+    skill_version="0.1.1",
     status="provisional",
     parameter_schema_version="1",
     identity_version="1",
     unit_version="1",
     condition_version="1",
-    prompt_version="1",
+    prompt_version="2",
     evaluator_version="2-validator",
     tool_policy_version="1",
     parameters=PARAMETERS,
