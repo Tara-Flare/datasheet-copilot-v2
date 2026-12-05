@@ -723,7 +723,7 @@ Run metrics:
 | Candidates | 24 |
 | Validator validated | 24 |
 | Schema Repair attempts | 1 |
-| Parameter Repair rounds/actions | 4 / 6 |
+| Parameter Repair rounds/actions | 3 / 6 |
 | Model requests | 19 / 30 |
 | Tool calls | 18 / 60 |
 | Tokens | 67,613 / 200,000 |
