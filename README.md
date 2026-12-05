@@ -26,13 +26,22 @@ Implemented and verified in this repository:
 - SQLite commit, CSV/JSON export
 - HITL review and cross-process recovery
 - Global model/tool/token/retry/runtime budget
-- V2 + P0 regression suite
+- V2 + P0 regression suite (317 tests)
+- E0–E5 live evaluation and offline replay (`docs/v2/evaluation/LIVE_LLM_EVALUATION.md`)
 
-Implemented but **not validated against a real provider** in this repository:
+Live validation status:
 
-- Live OpenAI-compatible model calls
-- Provider rate-limit/retry behavior against a production endpoint
-- Real-provider latency and token accounting variability
+- Live OpenAI-compatible model calls are validated against the real provider on
+  TPS7A02 for E0–E5.
+- E5 completed a six-parameter live run with 24/24 Validator-validated,
+  24/24 Gate-eligible, 24/24 committed and exported records.
+- E5 exercised one bounded live Schema Repair and preserved Dropout
+  `IOUT = 200 mA` in SQLite/CSV/JSON.
+- Provider generalization beyond TPS7A02 and Gold-level accuracy remain future
+  work; E5 success is not a Gold evaluation.
+
+See `docs/v2/evaluation/LIVE_LLM_EVALUATION.md` for E0–E5 metrics, offline
+replay results and remaining risks.
 
 Live mode requires explicit `--confirm-live` and credentials from environment
 variables. No real API key is included in this repository.
@@ -133,6 +142,9 @@ Full V2 + P0 regression with private fixtures:
 ```bash
 PYTHONPATH=backend python -m pytest backend/tests/v2 backend/tests/p0 -q
 ```
+
+Latest verified result: **317 passed**. Without private fixtures:
+**200 passed, 117 skipped**.
 
 Private fixtures are described in `FIXTURE_MANIFEST.json`. They are not
 committed. Use `V2_FIXTURE_ROOT` to point tests at an external fixture root.

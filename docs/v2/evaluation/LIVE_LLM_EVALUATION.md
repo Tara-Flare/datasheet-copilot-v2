@@ -1,14 +1,19 @@
-# TPS7A02 Live LLM Evaluation (E0–E3)
+# TPS7A02 Live LLM Evaluation (E0–E5)
 
 ## 1. Scope and Safety
 
-This document summarizes four real-LLM evaluation stages executed against the
-standalone V2 project at HEAD `e4aa119`:
+This document summarizes six real-LLM evaluation stages executed against the
+standalone V2 project, starting from HEAD `e4aa119`, through stage commits
+`c31388f` and `e307e33`:
 
 - **E0**: first single-parameter live run (`dropout_voltage`), cold PDF cache.
 - **E1**: single-parameter live run after task-state/evidence/prompt hardening, warm cache.
 - **E2**: six-MVP-parameter live run, `max_parallel_workers=1`.
 - **E3**: six-MVP-parameter live run, `max_parallel_workers=3`.
+- **E4**: six-MVP-parameter live run after identity/evidence/schema fixes,
+  `max_parallel_workers=3`, committed Skill 0.2.0 / Prompt 3.
+- **E5**: six-MVP-parameter live run after condition-inheritance and Repair
+  fidelity fixes, `max_parallel_workers=3`, Skill 0.3.0 / Prompt 4.
 
 Constraints observed:
 
@@ -53,6 +58,8 @@ Global budget was recorded before each run:
 | E1 | serial, worker=1 | dropout | succeeded | 14 | 14 | 3 | 12,807 | 0 | 6.792 s | 15.608 s | hit | 14 |
 | E2 | serial, worker=1 | six MVP | partially_succeeded | 22 | 16 | 20 | 71,087 | 0 | 30.351 s | 39.825 s | hit | 16 |
 | E3 | parallel, worker=3 | six MVP | partially_succeeded | 24 | 16 | 19 | 66,083 | 0 | 11.090 s | 19.887 s | hit | 16 |
+| E4 | parallel, worker=3 | six MVP | partially_succeeded | 24 | 24 | 18 | 64,448 | 0 | 11.097 s | 20.550 s | hit | 18 |
+| E5 | parallel, worker=3 | six MVP | succeeded | 24 | 24 | 19 | 67,613 | 0 | 10.804 s | 19.885 s | hit | 24 |
 
 E2/E3 exit code was `2` (`partially_succeeded`), which reflects mixed extraction
 quality, not an engineering crash. Both runs completed Gate, Commit, and Export.
@@ -526,3 +533,346 @@ Extraction quality is mixed:
 
 Validator pass rate, serial/parallel consistency, and offline-reference match
 rate are **not** Gold accuracy.
+
+
+## 17. E4 Live Six-Parameter Run (Post-Fix)
+
+E4 used the stage commit `c31388f`, Skill `0.2.0`, Prompt `3`, the real
+`deepseek-v4-1-flash-261017` provider, Worker=3, and the warm PDF cache.
+
+```text
+run_id:        tps7a02-sixparam-e4-par-live-20261205T043827Z
+run_root:      <RUNS_ROOT>/tps7a02-sixparam-e4-par-live-20261205T043827Z
+status:        partially_succeeded
+outcome:       mixed_results
+review:        not required
+exit_code:     2
+```
+
+Run-level metrics:
+
+| Metric | E4 |
+|---|---:|
+| Candidates | 24 |
+| Validator validated | 24 |
+| Schema Repair attempts | 0 |
+| Parameter Repair rounds/actions | 1 / 14 (`dropout_voltage`) |
+| Model requests | 18 / 30 |
+| Tool calls | 18 / 60 |
+| Tokens | 64,448 / 200,000 |
+| Retries | 0 / 3 |
+| Budget exhausted | no |
+| LLM/graph phase | 11.097 s |
+| Wall time | 20.550 s |
+| PDF cache | hit |
+| PDF ingest total | 6,295.350 ms |
+| Gate eligible / hard-fail | 18 / 6 |
+| Committed | 18 |
+| Export records | 18 |
+
+E4 per-parameter results:
+
+| Parameter | Task | Cand. | Validated | Schema Repair | Param Repair | Requests | Tools | Tokens | Latency | Gate | Commit | Isolation |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|
+| dropout_voltage | succeeded | 14 | 14 | 0 | 1 / 14 | 3 | 3 | 13,259 | 6.881 s | 14 eligible | 14 committed | PASS |
+| input_voltage | succeeded | 2 | 2 | 0 | 0 | 3 | 3 | 9,872 | 3.813 s | 2 hard-fail | 2 skipped | PASS |
+| output_current | succeeded | 2 | 2 | 0 | 0 | 3 | 3 | 9,807 | 3.828 s | 2 hard-fail | 2 skipped | PASS |
+| output_voltage | succeeded | 2 | 2 | 0 | 0 | 3 | 3 | 10,056 | 3.630 s | 2 hard-fail | 2 skipped | PASS |
+| quiescent_current | succeeded | 2 | 2 | 0 | 0 | 3 | 3 | 10,798 | 3.734 s | 2 eligible | 2 committed | PASS |
+| shutdown_current | succeeded | 2 | 2 | 0 | 0 | 3 | 3 | 10,656 | 4.030 s | 2 eligible | 2 committed | PASS |
+
+E4 candidate summary:
+
+| Parameter | Values | Unit | Conditions | Evidence |
+|---|---|---|---|---|
+| dropout_voltage | 1050, 790, 650, 490, 400, 310, 270, 1100, 850, 700, 560, 450, 360, 310 | mV | two temperature ranges x seven VOUT bands | row evidence + `ev-fn-fn-p7-4` |
+| input_voltage | 1.5 min / 6.0 max | V | null | `ev-t7-r0` |
+| output_current | 0 min / 200 max | mA | null | `ev-t7-r3` |
+| output_voltage | 0.8 min / 5.0 max | V | null | `ev-t7-r2` |
+| quiescent_current | 25 typ / 46 max | nA | IOUT = 0 mA; TJ = 25°C | `ev-t9-r8` |
+| shutdown_current | 3 typ / 10 max | nA | VEN = 0 V, 1.5 V ≤ VIN ≤ 5.0 V, TJ = 25°C | `ev-t9-r14` |
+
+E4 Gate/Commit audit:
+
+```text
+gate total=24 eligible=18 review=0 rejected=0 hard_fail=6
+commit committed=18 skipped=6 conflict=0
+illegal_commit=0
+eligible_but_skipped=0
+```
+
+All six parameter tasks succeeded at the Validator/task level. Gate hard-failed
+six records with `CONDITIONS_MISSING`:
+
+- input_voltage min/max
+- output_current min/max
+- output_voltage min/max
+
+These rows come from the Recommended Operating Conditions table, whose source
+rows have no row-local conditions. E4's model output omitted the section-level
+condition. Gate correctly refused to commit records without required
+conditions.
+
+E4 persistence:
+
+```text
+documents:                   1
+parameter_records:          18
+parameter_record_versions:  18
+parameter_record_evidence:  32
+commit_attempts:             1
+commit_records:             24
+CSV:                        37,729 bytes
+JSON:                       59,890 bytes
+```
+
+## 18. E4 vs E3
+
+| Metric | E3 | E4 |
+|---|---:|---:|
+| Candidates | 24 | 24 |
+| Validator validated | 16 | 24 |
+| Gate eligible | 16 | 18 |
+| Gate hard-fail | 0 | 6 |
+| Gate rejected | 8 | 0 |
+| Committed | 16 | 18 |
+| Export records | 16 | 18 |
+| Model requests | 19 | 18 |
+| Tool calls | 20 | 18 |
+| Tokens | 66,083 | 64,448 |
+| Retries | 0 | 0 |
+| LLM/graph phase | 11.090 s | 11.097 s |
+| Wall time | 19.887 s | 20.550 s |
+| PDF cache | hit | hit |
+| HITL | none | none |
+| Evidence cross-talk | 0 | 0 |
+| Illegal commit | 0 | 0 |
+
+Parameter-level comparison:
+
+- `dropout_voltage`: same 14 values and evidence; 14/14 validated and committed
+  in both. Repair remains 1 round / 14 condition actions.
+- `input_voltage`: same values and evidence. E3 carried the section-level
+  condition, E4 did not; E4 Gate hard-failed both records.
+- `output_current`: same values and evidence. E3 was invalid under the old
+  identity rule; E4 validated but Gate hard-failed for missing conditions.
+- `output_voltage`: same values and evidence. E3 invalid; E4 validated but Gate
+  hard-failed for missing conditions.
+- `quiescent_current`: same values and evidence. E3 invalid; E4 validated and
+  committed.
+- `shutdown_current`: same values and evidence; 2/2 validated and committed in
+  both.
+
+Committed set:
+
+```text
+E3: 14 dropout + 2 shutdown = 16
+E4: 14 dropout + 2 quiescent + 2 shutdown = 18
+```
+
+E4 is not a Gold evaluation. Only dropout has the 14-record offline regression
+reference; the other parameters are assessed by Validator, Gate, Commit, and
+manual review.
+
+## 19. E4 Remaining Issues
+
+1. **Missing Recommended Operating Conditions context**
+   - E4's model omitted the section-level condition for input/output voltage and
+     output current.
+   - Gate correctly hard-failed those six records with `CONDITIONS_MISSING`.
+   - This is extraction quality / condition-contract work, not an engineering
+     crash.
+
+2. **Dropout condition text normalization**
+   - E4's model placed the entire footnote sentence into `test_conditions`.
+   - Deterministic Repair restored the row condition and retained the footnote
+     evidence `ev-fn-fn-p7-4`, but the `test_conditions` string no longer
+     contains the explicit `IOUT = 200 mA` clause.
+   - The necessary measurement condition remains available in the committed
+     footnote evidence, but the condition string should preserve supported
+     footnote atoms in a future iteration.
+
+3. **Schema Repair was not exercised live**
+   - E4 had 0 Schema Repair attempts.
+   - The one-request, no-tool Schema Repair path is covered by offline tests but
+     still needs a live provider-format failure to validate end-to-end.
+
+4. **E4 remains partial**
+   - 24/24 Validator-validated, but 18/24 committed.
+   - Do not treat Validator pass rate as Gold accuracy.
+
+
+## 20. E5 Final Live Six-Parameter Acceptance
+
+E5 used commit `e307e33`, Skill `0.3.0`, Prompt `4`, the real
+`deepseek-v4-1-flash-261017` provider, Worker=3, and the warm PDF cache.
+
+```text
+run_id:        tps7a02-sixparam-e5-par-live-20261205T051814Z
+run_root:      <RUNS_ROOT>/tps7a02-sixparam-e5-par-live-20261205T051814Z
+status:        succeeded
+outcome:       records_found
+review:        not required
+exit_code:     0
+```
+
+Run metrics:
+
+| Metric | E5 |
+|---|---:|
+| Candidates | 24 |
+| Validator validated | 24 |
+| Schema Repair attempts | 1 |
+| Parameter Repair rounds/actions | 4 / 6 |
+| Model requests | 19 / 30 |
+| Tool calls | 18 / 60 |
+| Tokens | 67,613 / 200,000 |
+| Retries | 0 / 3 |
+| Budget exhausted | no |
+| LLM/graph phase | 10.804 s |
+| Wall time | 19.885 s |
+| PDF cache | hit |
+| PDF ingest total | 6,113.011 ms |
+| Gate eligible / hard-fail | 24 / 0 |
+| Committed | 24 |
+| Export records | 24 |
+
+E5 per-parameter results:
+
+| Parameter | Task | Cand. | Validated | Schema Repair | Param Repair | Requests | Tools | Tokens | Latency | Gate | Commit | Isolation |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|
+| dropout_voltage | succeeded | 14 | 14 | 0 | 0 / 0 | 3 | 2 | 11,021 | 6.261 s | 14 eligible | 14 committed | PASS |
+| input_voltage | succeeded | 2 | 2 | 0 | 1 / 2 | 3 | 3 | 9,971 | 4.144 s | 2 eligible | 2 committed | PASS |
+| output_current | succeeded | 2 | 2 | 1 | 1 / 2 | 4 | 4 | 15,645 | 5.650 s | 2 eligible | 2 committed | PASS |
+| output_voltage | succeeded | 2 | 2 | 0 | 1 / 2 | 3 | 3 | 10,304 | 3.962 s | 2 eligible | 2 committed | PASS |
+| quiescent_current | succeeded | 2 | 2 | 0 | 0 / 0 | 3 | 3 | 11,014 | 3.757 s | 2 eligible | 2 committed | PASS |
+| shutdown_current | succeeded | 2 | 2 | 0 | 0 / 0 | 3 | 3 | 9,658 | 3.972 s | 2 eligible | 2 committed | PASS |
+
+E5 candidate summary:
+
+| Parameter | Values | Unit | Conditions | Evidence |
+|---|---|---|---|---|
+| dropout_voltage | 1050, 790, 650, 490, 400, 310, 270, 1100, 850, 700, 560, 450, 360, 310 | mV | two temperature ranges x seven VOUT bands + IOUT = 200 mA | row evidence + `ev-fn-fn-p7-4` |
+| input_voltage | 1.5 min / 6.0 max | V | over operating junction temperature range (unless otherwise noted) | `ev-t7-r0` |
+| output_current | 200 max / 0 min | mA | over operating junction temperature range (unless otherwise noted) | `ev-t7-r3` |
+| output_voltage | 0.8 min / 5.0 max | V | over operating junction temperature range (unless otherwise noted) | `ev-t7-r2` |
+| quiescent_current | 25 typ / 46 max | nA | IOUT = 0 mA; TJ = 25°C | `ev-t9-r8` |
+| shutdown_current | 3 typ / 10 max | nA | VEN = 0 V, 1.5 V ≤ VIN ≤ 5.0 V, TJ = 25°C | `ev-t9-r14` |
+
+E5 Gate / Commit / Export:
+
+```text
+gate total=24 eligible=24 review=0 rejected=0 hard_fail=0
+commit status=committed committed=24 skipped=0 conflict=0
+export status=exported records=24
+illegal_commit=0
+eligible_but_skipped=0
+```
+
+E5 persistence:
+
+```text
+documents:                   1
+parameter_records:          24
+parameter_record_versions:  24
+parameter_record_evidence:  38
+commit_attempts:             1
+commit_records:             24
+CSV:                        46,705 bytes
+JSON:                       75,028 bytes
+```
+
+### Dropout condition fidelity
+
+All 14 committed dropout records contain:
+
+```text
+IOUT = 200 mA
+```
+
+SQLite `test_conditions` contains the clause for all 14 records; CSV and JSON
+exports contain it for all 14 records; all 14 records retain footnote evidence
+`ev-fn-fn-p7-4`.
+
+### Live Schema Repair
+
+E5 exercised the bounded Schema Repair once on `output_current`:
+
+- one repair request
+- `tool_choice = "none"`
+- no new tool calls
+- no new evidence IDs
+- request/token accounting included in the run budget
+- final `output_current` candidates validated and committed
+
+## 21. E3 / E4 / E5 Comparison
+
+| Metric | E3 | E4 | E5 |
+|---|---:|---:|---:|
+| Candidates | 24 | 24 | 24 |
+| Validator validated | 16 | 24 | 24 |
+| Gate eligible | 16 | 18 | 24 |
+| Gate hard-fail | 0 | 6 | 0 |
+| Gate rejected | 8 | 0 | 0 |
+| Committed | 16 | 18 | 24 |
+| Export records | 16 | 18 | 24 |
+| Model requests | 19 | 18 | 19 |
+| Tool calls | 20 | 18 | 18 |
+| Tokens | 66,083 | 64,448 | 67,613 |
+| Param Repair actions | 14 | 14 | 6 |
+| Schema Repair attempts | 0 | 0 | 1 |
+| Retries | 0 | 0 | 0 |
+| LLM/graph phase | 11.090 s | 11.097 s | 10.804 s |
+| Wall time | 19.887 s | 20.550 s | 19.885 s |
+| PDF cache | hit | hit | hit |
+| HITL | none | none | none |
+| Evidence cross-talk | 0 | 0 | 0 |
+| Illegal commit | 0 | 0 | 0 |
+
+Interpretation:
+
+- E3 exposed identity/evidence defects.
+- E4 fixed identity/evidence and reached 24/24 Validator validation, but Gate
+  correctly blocked 6 records without required conditions.
+- E5 added evidence-backed condition inheritance and Repair fidelity:
+  - 24/24 committed;
+  - Dropout retains `IOUT = 200 mA`;
+  - ROC rows inherit the section-level operating-temperature condition;
+  - one live Schema Repair was bounded and successful;
+  - no evidence cross-talk, illegal commit, HITL, retry, or budget overrun.
+
+E5 value/unit/evidence sets match E4 for all 24 candidates. E5 adds the missing
+conditions and the Dropout footnote measurement condition; it does not change
+the extracted numeric values.
+
+E5 is still not a Gold evaluation. Only dropout has the 14-record offline
+regression reference. Validator/Gate/Commit success is not Gold accuracy.
+
+## 22. E5 Remaining Risks
+
+1. **Section-condition provenance**
+   - The inherited ROC condition is stored in `test_conditions`; the table-row
+     EvidenceRef is stored in the record. The section EvidenceRef is used as
+     context but is not appended as a separate candidate evidence row.
+   - This is traceable through the source table section, but a future iteration
+     may choose to persist the section EvidenceRef explicitly.
+
+2. **Gold coverage**
+   - Only dropout has a 14-record offline reference.
+   - The other five parameters are accepted by Validator/Gate/Commit and
+     manually spot-checked, not Gold-verified.
+
+3. **Live Schema Repair coverage**
+   - E5 exercised one successful live Schema Repair.
+   - Failure-mode behavior after the single bounded repair remains covered only
+     by offline tests.
+
+4. **Section-condition generalization**
+   - The resolver supports row, table/section preamble and cited-footnote
+     conditions.
+   - PDFs with unusual section/table layouts may still require additional
+     parser/condition tests.
+
+5. **Checkpoint compatibility**
+   - Skill version is now 0.3.0; older checkpoints are intentionally rejected
+     on resume.
