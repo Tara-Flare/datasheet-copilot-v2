@@ -292,6 +292,8 @@ def resolve_condition_context(
     for ref in cited_refs or ():
         if getattr(ref, "kind", None) != "footnote":
             continue
+        if not footnote_applies(ref, evidence):
+            continue
         atoms = _condition_atoms(
             getattr(ref, "text", "") or "",
             variables=FOOTNOTE_CONDITION_VARS,
@@ -368,6 +370,31 @@ def _source_text(evidence: EvidenceRef) -> str:
         for value in evidence.raw_fields.values()
         if str(value or "").strip()
     )
+
+
+def footnote_markers_for_evidence(evidence: EvidenceRef) -> set[str]:
+    """Return markers actually present on one row/fragment."""
+
+    text = " ".join((
+        evidence.text or "",
+        evidence.parameter_name or "",
+        evidence.test_conditions or "",
+        _source_text(evidence),
+    ))
+    return set(re.findall(r"\((\d+)\)", text))
+
+
+def footnote_applies(
+    ref: EvidenceRef,
+    evidence: EvidenceRef,
+) -> bool:
+    if ref.kind != "footnote":
+        return False
+    markers = footnote_markers_for_evidence(evidence)
+    if not markers:
+        return False
+    ref_markers = set(re.findall(r"\((\d+)\)", ref.text or ""))
+    return bool(markers & ref_markers)
 
 
 class V2Validator:
@@ -1209,7 +1236,13 @@ class V2Validator:
                 *(
                     ref.text
                     for ref in candidate.evidence_refs
-                    if ref.kind in {"footnote", "text"}
+                    if (
+                        ref.kind == "text"
+                        or (
+                            ref.kind == "footnote"
+                            and footnote_applies(ref, evidence)
+                        )
+                    )
                 ),
             )
             if value
@@ -1338,9 +1371,8 @@ class V2Validator:
             and not definition.evidence.require_footnote_when_marker
         ):
             return
-        markers = re.findall(
-            r"\((\d+)\)",
-            evidence.parameter_name or "",
+        markers = sorted(
+            footnote_markers_for_evidence(evidence)
         )
         if not markers:
             return

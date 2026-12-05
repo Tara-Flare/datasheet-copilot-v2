@@ -163,6 +163,7 @@ class TableRowResult(BaseModel):
     raw_value: str | None = None
     raw_unit: str | None = None
     test_conditions: str | None = None
+    footnotes: list[EvidenceRef] = Field(default_factory=list)
     evidence_ref: EvidenceRef
 
 
@@ -504,6 +505,10 @@ class DatasheetTools:
                                 raw_value=evidence.raw_value,
                                 raw_unit=evidence.raw_unit,
                                 test_conditions=evidence.test_conditions,
+                                footnotes=(
+                                    self.evidence_store
+                                    .footnotes_for_evidence(evidence)
+                                ),
                                 evidence_ref=evidence,
                             )
                         )
@@ -521,19 +526,30 @@ class DatasheetTools:
                         raw_value=evidence.raw_value,
                         raw_unit=evidence.raw_unit,
                         test_conditions=evidence.test_conditions,
+                        footnotes=(
+                            self.evidence_store
+                            .footnotes_for_evidence(evidence)
+                        ),
                         evidence_ref=evidence,
                     )
                 )
 
+            applicable_footnotes: dict[str, EvidenceRef] = {}
+            for row in rows:
+                for footnote in row.footnotes:
+                    applicable_footnotes[
+                        footnote.evidence_id
+                    ] = footnote
             return ReadTableOutput(
                 table_id=table.table_id,
                 page_numbers=table.page_numbers,
                 section_id=table.section_id,
                 columns=table.columns,
                 rows=rows,
-                footnotes=self.evidence_store.footnotes_for_table(
-                    table.table_id
-                ),
+                footnotes=[
+                    applicable_footnotes[key]
+                    for key in sorted(applicable_footnotes)
+                ],
                 evidence_ref=self.evidence_store.table_evidence(
                     table.table_id
                 ),

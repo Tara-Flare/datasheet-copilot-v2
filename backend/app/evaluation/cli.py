@@ -17,6 +17,7 @@ from app.evaluation.evaluator import (
     evaluate_batch,
     load_gold_dataset,
 )
+from app.evaluation.e5_diagnostic import build_e5_missed_report
 from app.evaluation.evidence_mapper import (
     map_legacy_gold,
     map_tps7a02_table9,
@@ -40,6 +41,7 @@ from app.evaluation.review import (
     write_qc_report,
 )
 from app.evaluation.schemas import EvaluationScope
+from app.evaluation.suggestions import build_suggestion_package
 from app.evaluation.test_set import build_test_set
 
 
@@ -120,7 +122,35 @@ def _parser() -> argparse.ArgumentParser:
     annotation.add_argument("--cache-dir")
     annotation.add_argument("--stem")
     annotation.add_argument("--document-id")
+    annotation.add_argument(
+        "--split",
+        choices=["development", "test", "unassigned"],
+        default="development",
+    )
     annotation.add_argument("--out", required=True)
+
+    suggestion = sub.add_parser(
+        "suggestion-package",
+        help="apply a review-suggestions CSV and rebuild evidence/annotation",
+    )
+    suggestion.add_argument("--pdf", required=True)
+    suggestion.add_argument("--suggestions", required=True)
+    suggestion.add_argument("--cache-dir")
+    suggestion.add_argument("--document-id")
+    suggestion.add_argument(
+        "--split",
+        choices=["development", "test", "unassigned"],
+        default="development",
+    )
+    suggestion.add_argument("--out", required=True)
+
+    missed = sub.add_parser(
+        "e5-missed",
+        help="diagnostic check of historical E5 missed extractions",
+    )
+    missed.add_argument("--package", required=True)
+    missed.add_argument("--run-dir", required=True)
+    missed.add_argument("--out", required=True)
 
     qc = sub.add_parser(
         "annotation-qc",
@@ -368,6 +398,26 @@ def _run_annotation(args) -> dict:
         cache_dir=args.cache_dir,
         stem=args.stem,
         document_id=args.document_id,
+        split=args.split,
+    )
+
+
+def _run_suggestion_package(args) -> dict:
+    return build_suggestion_package(
+        args.pdf,
+        args.suggestions,
+        args.out,
+        cache_dir=args.cache_dir,
+        document_id=args.document_id,
+        split=args.split,
+    )
+
+
+def _run_e5_missed(args) -> dict:
+    return build_e5_missed_report(
+        args.package,
+        args.run_dir,
+        args.out,
     )
 
 
@@ -436,6 +486,10 @@ def main(argv: list[str] | None = None) -> int:
         payload = _run_evaluate(args)
     elif args.command == "annotation":
         payload = _run_annotation(args)
+    elif args.command == "suggestion-package":
+        payload = _run_suggestion_package(args)
+    elif args.command == "e5-missed":
+        payload = _run_e5_missed(args)
     elif args.command == "annotation-qc":
         payload = _run_annotation_qc(args)
     elif args.command == "annotation-coverage-template":

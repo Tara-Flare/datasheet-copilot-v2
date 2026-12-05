@@ -85,6 +85,10 @@ def _compact_table_row(row: dict[str, Any]) -> dict[str, Any]:
         "values": _compact_values(row.get("raw_fields", {})),
         "unit": row.get("raw_unit"),
         "test_conditions": row.get("test_conditions"),
+        "footnotes": [
+            _compact_footnote(note)
+            for note in row.get("footnotes", [])
+        ],
         "evidence_ref": _compact_evidence_ref(
             row.get("evidence_ref", {})
         ),

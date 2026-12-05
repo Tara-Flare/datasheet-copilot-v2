@@ -26,8 +26,22 @@ Implemented and verified in this repository:
 - SQLite commit, CSV/JSON export
 - HITL review and cross-process recovery
 - Global model/tool/token/retry/runtime budget
-- V2 + P0 regression suite (317 tests)
-- E0–E5 live evaluation and offline replay (`docs/v2/evaluation/LIVE_LLM_EVALUATION.md`)
+- V2 + P0 regression suite (358 tests)
+- E0–E6 live evaluation and offline replay (`docs/v2/evaluation/LIVE_LLM_EVALUATION.md`)
+- G3 TPS7A02 six-parameter development Gold (25 records, frozen SHA256)
+- Formal logical-row repair for Ground Current in DocumentIndex/EvidenceStore/Tools
+
+G3 development acceptance:
+
+- TPS7A02 six-parameter Gold: 25 records, 126 coverage scopes, frozen at
+  `d622e926bd83ff07f630f48dd663c37a3c9906433f4945fb4c8d9f7d8004d1a0`.
+- E6 live run: 25/25 Validator-validated, 25/25 committed and exported,
+  worker=3, 18 model requests, 65,320 tokens, 0 retries, 10.236 s.
+- The repaired `60 nA max` quiescent-current record is extracted from formal
+  logical fragment `ev-t9-r9-f0` and committed/exported.
+- E5 content coverage is 24/25 (only 60 nA missing); E6 content coverage is
+  25/25. Strict E5/E6 F1 is 0.7347/0.76; the remaining 6 strict mismatches are
+  Table 7 TJ-condition inheritance differences.
 
 Live validation status:
 
@@ -143,8 +157,8 @@ Full V2 + P0 regression with private fixtures:
 PYTHONPATH=backend python -m pytest backend/tests/v2 backend/tests/p0 -q
 ```
 
-Latest verified result: **317 passed**. Without private fixtures:
-**200 passed, 117 skipped**.
+Latest verified result: **358 passed**. Without private fixtures:
+**230 passed, 128 skipped**.
 
 Private fixtures are described in `FIXTURE_MANIFEST.json`. They are not
 committed. Use `V2_FIXTURE_ROOT` to point tests at an external fixture root.

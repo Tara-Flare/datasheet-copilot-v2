@@ -1036,7 +1036,7 @@ def test_condition_conflict_is_non_repairable():
     index, store = make_index(
         rows=[
             [
-                "VDO | Dropout voltage",
+                "VDO (4) (5) | Dropout voltage",
                 "TJ = 25°C",
                 "",
                 "",

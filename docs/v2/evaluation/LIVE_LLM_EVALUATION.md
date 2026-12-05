@@ -1,8 +1,8 @@
-# TPS7A02 Live LLM Evaluation (E0–E5)
+# TPS7A02 Live LLM Evaluation (E0–E6)
 
 ## 1. Scope and Safety
 
-This document summarizes six real-LLM evaluation stages executed against the
+This document summarizes real-LLM evaluation stages executed against the
 standalone V2 project, starting from HEAD `e4aa119`, through stage commits
 `c31388f` and `e307e33`:
 
@@ -14,6 +14,8 @@ standalone V2 project, starting from HEAD `e4aa119`, through stage commits
   `max_parallel_workers=3`, committed Skill 0.2.0 / Prompt 3.
 - **E5**: six-MVP-parameter live run after condition-inheritance and Repair
   fidelity fixes, `max_parallel_workers=3`, Skill 0.3.0 / Prompt 4.
+- **E6**: G3 six-MVP-parameter live acceptance after formal logical-row
+  repair, formal Gold freeze and E5 re-evaluation.
 
 Constraints observed:
 
@@ -876,3 +878,158 @@ regression reference. Validator/Gate/Commit success is not Gold accuracy.
 5. **Checkpoint compatibility**
    - Skill version is now 0.3.0; older checkpoints are intentionally rejected
      on resume.
+
+
+## 23. G3 / E6 Development Acceptance
+
+### 23.1 Frozen development Gold
+
+```text
+dataset_version: tps7a02-sixparam-gold-g3-20261205
+document_id:     doc_ed213c153f1db847
+split:           development
+records:         25
+coverage rows:   126
+freeze sha256:   d622e926bd83ff07f630f48dd663c37a3c9906433f4945fb4c8d9f7d8004d1a0
+```
+
+Distribution:
+
+```text
+input_voltage       2
+output_voltage      2
+output_current      2
+quiescent_current   3
+dropout_voltage    14
+shutdown_current    2
+```
+
+The 60 nA quiescent-current record is bound to the formal logical fragment
+`ev-t9-r9-f0` (`IOUT = 0 mA; TJ = -40°C to +85°C`). The physical merged row
+`ev-t9-r9` is retained for historical replay only.
+
+Review provenance: `g3_user_confirmation`; 23 high-risk rows were rechecked by
+the same reviewer, not by an invented independent reviewer.
+
+### 23.2 E5 re-evaluation on frozen Gold
+
+Historical E5 physical evidence was mapped to formal logical fragments only
+when table/row/value/value_type matched (4 predictions per stage).
+
+| Stage | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| candidate | 18 | 6 | 7 | 0.75 | 0.72 | 0.7347 |
+| validated | 18 | 6 | 7 | 0.75 | 0.72 | 0.7347 |
+| committed | 18 | 6 | 7 | 0.75 | 0.72 | 0.7347 |
+
+Content-level diagnostic (identity + value_type + value + unit):
+
+```text
+TP 24, FP 0, FN 1
+missing: quiescent_current 60 nA max
+```
+
+E5 extracted 24/25 values. The only value miss is the repaired 60 nA record.
+Six Table 7 records fail strict conditions because E5 only carried
+`over operating junction temperature range`, not the Gold TJ numeric range.
+
+### 23.3 E6 live run
+
+```text
+run_id: tps7a02-sixparam-e6-par-live-20261205T141609Z
+dir:    /data/data1/sys/jupyter-lab/v2-live-runs/tps7a02-sixparam-e6-par-live-20261205T141609Z
+```
+
+Configuration:
+
+```text
+worker: 3
+local limits: 6 model requests / 10 tool calls / 2048 tokens / 2 repair rounds
+budget: 30 model requests / 60 tool calls / 200,000 tokens / 1,200 s / 3 retries
+```
+
+Results:
+
+```text
+status:      succeeded
+outcome:     records_found
+review:      none
+candidates:  25
+validated:   25
+committed:   25
+exported:    25
+```
+
+Resources:
+
+```text
+model requests: 18 / 30
+tool calls:     17 / 60
+tokens:         65,320 / 200,000
+retries:        0 / 3
+elapsed:        10.236 s
+```
+
+Per-parameter:
+
+| Parameter | Candidates | Validated | Committed | Repair rounds/actions |
+|---|---:|---:|---:|---:|
+| dropout_voltage | 14 | 14 | 14 | 0 / 0 |
+| input_voltage | 2 | 2 | 2 | 1 / 2 |
+| output_current | 2 | 2 | 2 | 1 / 2 |
+| output_voltage | 2 | 2 | 2 | 1 / 2 |
+| quiescent_current | 3 | 3 | 3 | 0 / 0 |
+| shutdown_current | 2 | 2 | 2 | 0 / 0 |
+
+60 nA acceptance:
+
+```text
+value:      60
+type:       max
+unit:       nA
+conditions: IOUT = 0 mA; TJ = -40°C to +85°C
+evidence:   ev-t9-r9-f0
+```
+
+It is present in Candidate, Validated, Committed and Export, with the same
+source hash as frozen Gold.
+
+### 23.4 E6 evaluation
+
+| Stage | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| candidate | 19 | 6 | 6 | 0.76 | 0.76 | 0.76 |
+| validated | 19 | 6 | 6 | 0.76 | 0.76 | 0.76 |
+| committed | 19 | 6 | 6 | 0.76 | 0.76 | 0.76 |
+
+Validated field accuracy:
+
+```text
+identity    1.0
+value_type  1.0
+value       1.0
+unit        1.0
+conditions  0.76
+evidence    1.0
+```
+
+Content-level diagnostic: 25/25, no missing values.
+
+Gate / commit / export: 25 eligible, 25 committed, 25 exported, 0 conflicts,
+0 skipped, 0 HITL. Each worker only cited evidence from its own parameter.
+
+### 23.5 Remaining issue
+
+E6 fully fixed the 60 nA miss and all 25 values/evidence are correct. The
+remaining strict gap is six Table 7 records: Validator/Repair inherit the
+section statement `over operating junction temperature range` but do not yet
+append the same-table TJ numeric range (`TJ = -40°C to 125°C`) that frozen Gold
+uses. This is a condition-completeness issue, not a value/extraction error.
+
+### 23.6 G3 artifacts
+
+```text
+/data/data1/sys/jupyter-lab/v2-eval-runs/g3-20261205T141109Z/gold_build/
+/data/data1/sys/jupyter-lab/v2-eval-runs/g3-20261205T141109Z/e5_eval/
+/data/data1/sys/jupyter-lab/v2-live-runs/tps7a02-sixparam-e6-par-live-20261205T141609Z/
+```

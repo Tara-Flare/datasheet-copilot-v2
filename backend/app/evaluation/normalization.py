@@ -27,6 +27,9 @@ SYMBOL_REPLACEMENTS = (
     ("；", ";"),
 )
 CONDITION_SPLIT_RE = re.compile(r"[;|]")
+CONDITION_COMMA_SPLIT_RE = re.compile(
+    r",\s*(?=(?:[A-Za-z]|\d|\.)[^,;]{0,32}?(?:<=|>=|<|>|=))"
+)
 CONDITION_ATOM_RE = re.compile(
     r"([A-Za-z][A-Za-z0-9_()/]*)\s*"
     r"(<=|>=|=|<|>)\s*"
@@ -112,11 +115,12 @@ def condition_clause_texts(value: str | None) -> list[str]:
     text = normalize_text(value)
     if not text:
         return []
-    parts = [
-        part.strip()
-        for part in CONDITION_SPLIT_RE.split(text)
-        if part.strip()
-    ]
+    parts: list[str] = []
+    for part in CONDITION_SPLIT_RE.split(text):
+        for subpart in CONDITION_COMMA_SPLIT_RE.split(part):
+            value = subpart.strip()
+            if value:
+                parts.append(value)
     return parts
 
 

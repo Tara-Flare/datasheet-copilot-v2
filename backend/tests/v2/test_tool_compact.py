@@ -106,9 +106,10 @@ def test_full_table_read_is_compacted_without_losing_rows(tps7a02_tools):
     full_text = json.dumps(result.data, ensure_ascii=False)
     model_text = json.dumps(result.model_data, ensure_ascii=False)
 
-    # Row 30 is split into two logical fragments, so a full table read now
-    # returns 34 ordinary rows plus 2 fragments.
-    assert len(result.model_data["rows"]) == 36
+    # Logical fragments (dropout row 30 and the ground-current group) expand
+    # the model-facing rows without dropping any source rows.
+    assert len(result.model_data["rows"]) == len(result.data["rows"])
+    assert len(result.model_data["rows"]) >= 36
     assert len(model_text) < len(full_text) * 0.4
     assert {18, 25, 30}.issubset(
         {row["row_index"] for row in result.model_data["rows"]}

@@ -50,6 +50,7 @@ def build_test_set(
             cache_dir=cache_dir,
             stem=document_id.replace(":", "_"),
             document_id=document_id,
+            split="test",
         )
         documents.append(
             GoldDocument(

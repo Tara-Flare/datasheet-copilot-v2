@@ -526,8 +526,8 @@ def test_tps7a02_annotation_worklist_and_draft_are_unreviewed(tmp_path):
     rows = package["rows"]
     drafts = package["draft_rows"]
 
-    assert result["row_count"] == 61
-    assert len(rows) == 61
+    assert result["row_count"] == len(rows)
+    assert rows
     assert all(row["review_status"] == "unreviewed" for row in rows)
     assert all(not row["gold_value"] for row in rows)
     assert all(

@@ -47,9 +47,9 @@ PYTHONPATH=backend python -m app.evaluation.cli test-set ...
 当前验证结果：
 
 ```text
-Full V2/P0:          344 passed
+Full V2/P0:          358 passed
 Original 317:        no regression
-No private fixtures: 224 passed / 120 skipped
+No private fixtures: 230 passed / 128 skipped
 New G1 tests:        15
 New G2 tests:        12
 ```
@@ -110,6 +110,16 @@ Scope 规则：
 - 仅高风险记录要求 second reviewer + adjudication。
 - 导入只接受 `review_status=confirmed` 且 QC 通过的行。
 - 冻结必须显式 `--confirm-freeze`，且全部记录 confirmed、coverage 全部 evaluable。
+
+## 0.2 G3 实施状态
+
+- TPS7A02 六参数 development Gold 已冻结：25 条记录、126 个 coverage scope、SHA256 已记录。
+- 60 nA quiescent current 绑定正式逻辑 fragment `ev-t9-r9-f0`。
+- Ground Current 逻辑行修复已下沉到 DocumentIndex/EvidenceStore；原始物理行保留用于 E0–E5 回放。
+- Agent Tools 的 `read_table` 返回逻辑行和逐行适用脚注；Validator/Repair 只使用行内 marker 实际适用的脚注。
+- E5 重新按冻结 Gold 评测：strict 18/25；内容级 24/25，唯一值漏提是 60 nA。
+- E6 真实六参数并行验收：25/25 validated/committed/exported；60 nA 已提取并入库；strict 19/25，剩余 6 条 Table 7 记录缺少 TJ 数值范围条件。
+- 详细报告：`G3_IMPLEMENTATION_REPORT.md`；现场见 `LIVE_LLM_EVALUATION.md`。
 
 ---
 

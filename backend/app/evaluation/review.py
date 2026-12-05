@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import re
 import json
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -167,7 +168,8 @@ def qc_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 "gold_value_type",
                 "gold_unit",
             ):
-                if not str(row.get(column) or "").strip():
+                value = row.get(column)
+                if value is None or str(value).strip() == "":
                     errors.append({
                         "row": row_id,
                         "line": line_no,
@@ -344,7 +346,7 @@ def _coverage_template(
                 ),
                 "gold_record_count": 0,
                 "expected_scope": scope_class,
-                "split": package.get("split") or "test",
+                "split": package.get("split") or "development",
             })
     return rows
 
@@ -438,6 +440,13 @@ def import_review_rows(
         row_index = row.get("row_index")
         fragment_index = row.get("fragment_index")
         evidence_id = str(row.get("primary_evidence_id") or "").strip()
+        if (
+            (fragment_index is None or str(fragment_index).strip() == "")
+            and evidence_id
+        ):
+            match = re.search(r"-f(\d+)$", evidence_id)
+            if match:
+                fragment_index = match.group(1)
         source_hash = str(
             row.get("primary_source_hash")
             or source.get("primary_source_hash")
@@ -575,6 +584,23 @@ def import_review_rows(
                     expected_scope=scope,
                     split=split,  # type: ignore[arg-type]
                 ))
+
+    coverage_map = {
+        (
+            entry.parameter_identity,
+            entry.source_scope,
+        ): entry.status
+        for entry in coverage
+    }
+    for record in records:
+        status = coverage_map.get(
+            (record.parameter_identity, record.source_scope)
+        )
+        record.coverage_status = (
+            "complete"
+            if status in EVALUABLE_STATUSES
+            else "partial"
+        )
 
     document = GoldDocument(
         document_id=document_id,

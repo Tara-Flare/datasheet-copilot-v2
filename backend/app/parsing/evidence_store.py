@@ -188,19 +188,17 @@ class EvidenceStore:
         for table in index.tables:
             self._add(self._table_evidence(table))
             for row_index, row in enumerate(table.rows):
-                fragments = table.fragments_for_row(row_index)
-                if fragments:
-                    for fragment in fragments:
-                        self._add(
-                            self._fragment_evidence(
-                                table,
-                                row_index,
-                                fragment,
-                            )
-                        )
-                else:
+                # Keep the original physical row evidence for historical
+                # traceability and replay. Tools use logical fragments when
+                # present, but old run IDs and E5 evidence remain resolvable.
+                self._add(self._row_evidence(table, row_index, row))
+                for fragment in table.fragments_for_row(row_index):
                     self._add(
-                        self._row_evidence(table, row_index, row)
+                        self._fragment_evidence(
+                            table,
+                            row_index,
+                            fragment,
+                        )
                     )
 
         for footnote in index.footnotes:
@@ -504,6 +502,59 @@ class EvidenceStore:
             evidence for evidence in self._evidence.values()
             if evidence.kind == "footnote"
             and table_id in evidence.table_ids
+        ]
+
+    @staticmethod
+    def footnote_markers_for_evidence(
+        evidence: EvidenceRef,
+    ) -> set[str]:
+        """Return footnote markers actually referenced by one row."""
+
+        text = " ".join((
+            evidence.text or "",
+            evidence.parameter_name or "",
+            evidence.test_conditions or "",
+            *(
+                str(value or "")
+                for value in (evidence.raw_fields or {}).values()
+            ),
+        ))
+        return set(re.findall(r"\((\d+)\)", text))
+
+    def footnotes_for_evidence(
+        self,
+        evidence: EvidenceRef,
+    ) -> list[EvidenceRef]:
+        markers = self.footnote_markers_for_evidence(evidence)
+        if not markers:
+            return []
+        table_ids = set(evidence.table_ids or [])
+        if evidence.table_id is not None:
+            table_ids.add(evidence.table_id)
+        result = []
+        for footnote in self._evidence.values():
+            if footnote.kind != "footnote":
+                continue
+            if table_ids and not (table_ids & set(footnote.table_ids)):
+                continue
+            footnote_markers = set(
+                re.findall(r"\((\d+)\)", footnote.text or "")
+            )
+            if footnote_markers & markers:
+                result.append(footnote)
+        return sorted(result, key=lambda item: item.evidence_id)
+
+    def footnotes_for_row(
+        self,
+        table_id: int,
+        row_index: int,
+    ) -> list[EvidenceRef]:
+        result: dict[str, EvidenceRef] = {}
+        for evidence in self.evidence_for_row(table_id, row_index):
+            for footnote in self.footnotes_for_evidence(evidence):
+                result[footnote.evidence_id] = footnote
+        return [
+            result[key] for key in sorted(result)
         ]
 
     def footnotes_for_page(self, page: int) -> list[EvidenceRef]:

@@ -9,6 +9,7 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
+from app.parsing.logical_rows import repair_ground_current_fragments
 from app.schemas.document import (
     DocumentIndex,
     FootnoteEntry,
@@ -890,6 +891,7 @@ def build_document_index(
     )
     footnotes = _extract_footnotes(pdf_document.get("pages", []))
     _assign_footnotes_to_tables(footnotes, table_entries)
+    repair_ground_current_fragments(path, table_entries)
 
     # Populate table ids on sections after tables are known.
     table_ids_by_section: dict[str, list[int]] = {}

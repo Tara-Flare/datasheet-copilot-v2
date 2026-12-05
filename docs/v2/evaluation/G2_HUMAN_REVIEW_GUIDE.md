@@ -25,7 +25,7 @@ G2 产物在仓库外的运行目录：
 └── ...                                # QC/import/freeze 输出
 ```
 
-TPS7A02 审核包共 61 行 source worklist；预填建议按 MIN/TYP/NOM/MAX 展开为 75 行 value-level draft。所有 source row 和 draft 都是 `unreviewed`。
+TPS7A02 审核包共 61 行 source worklist。G2 final 预填建议为 68 行 value-level draft，其中 25 行是建议六参数规格记录；另有 `tps7a02_proposed_spec_records.csv` 聚焦审核表。所有 source row 和 draft 都是 `unreviewed`。
 
 ## 2. 审核前先看哪些列
 

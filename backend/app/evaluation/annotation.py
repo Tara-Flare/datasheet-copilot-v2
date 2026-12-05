@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from app.evaluation.evidence_rules import applicable_footnotes
 from app.evaluation.normalization import normalize_condition_text
 from app.parsing.pdf_ingest import PdfIngestService
 
@@ -428,6 +429,7 @@ def build_annotation_rows(
     *,
     cache_dir: str | Path | None = None,
     document_id: str | None = None,
+    split: str = "development",
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     service = PdfIngestService(cache_dir=cache_dir)
     result = service.ingest(pdf_path)
@@ -455,8 +457,10 @@ def build_annotation_rows(
             if section_text
             else ""
         )
-        footnotes = store.footnotes_for_table(table.table_id)
-        footnote_ids = [note.evidence_id for note in footnotes]
+        table_footnotes = store.footnotes_for_table(table.table_id)
+        table_footnote_ids = [
+            note.evidence_id for note in table_footnotes
+        ]
 
         for row_index, row in enumerate(table.rows):
             fragments = table.fragments_for_row(row_index)
@@ -501,6 +505,14 @@ def build_annotation_rows(
                         evidence.test_conditions
                         or _field_value(raw_fields, CONDITION_FIELD_KEYS)
                     )
+                    row_footnotes = applicable_footnotes(
+                        f"{evidence.text} {identity_text} "
+                        f"{conditions or ''}",
+                        table_footnotes,
+                    )
+                    footnote_ids = [
+                        note.evidence_id for note in row_footnotes
+                    ]
                     classification = _classify_row(
                         parameter=parameter,
                         identity_text=identity_text,
@@ -544,8 +556,9 @@ def build_annotation_rows(
                         "primary_source_hash": evidence.source_hash,
                         "footnote_evidence_ids": footnote_ids,
                         "footnote_texts": [
-                            note.text for note in footnotes
+                            note.text for note in row_footnotes
                         ],
+                        "all_table_footnote_ids": table_footnote_ids,
                         "review_hint": _review_hint(
                             parameter,
                             identity_text,
@@ -582,6 +595,7 @@ def build_annotation_rows(
         "pdf_sha256": result.pdf_sha256,
         "document_id": resolved_document_id,
         "part_number": index.part_number,
+        "split": split,
         "page_count": index.page_count,
         "table_count": len(index.tables),
         "row_count": len(rows),
@@ -716,11 +730,13 @@ def write_annotation_package(
     cache_dir: str | Path | None = None,
     stem: str | None = None,
     document_id: str | None = None,
+    split: str = "development",
 ) -> dict[str, Any]:
     metadata, rows = build_annotation_rows(
         pdf_path,
         cache_dir=cache_dir,
         document_id=document_id,
+        split=split,
     )
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
