@@ -26,10 +26,12 @@ Implemented and verified in this repository:
 - SQLite commit, CSV/JSON export
 - HITL review and cross-process recovery
 - Global model/tool/token/retry/runtime budget
-- V2 + P0 regression suite (358 tests)
+- V2 + P0 regression suite (360 tests)
 - E0–E6 live evaluation and offline replay (`docs/v2/evaluation/LIVE_LLM_EVALUATION.md`)
 - G3 TPS7A02 six-parameter development Gold (25 records, frozen SHA256)
+- G4 unified extraction specification (`docs/v2/evaluation/EXTRACTION_SPEC.md`)
 - Formal logical-row repair for Ground Current in DocumentIndex/EvidenceStore/Tools
+- G4 held-out source-only review packages for MCP1700 / SPX3819 / TLV702
 
 G3 development acceptance:
 
@@ -40,8 +42,11 @@ G3 development acceptance:
 - The repaired `60 nA max` quiescent-current record is extracted from formal
   logical fragment `ev-t9-r9-f0` and committed/exported.
 - E5 content coverage is 24/25 (only 60 nA missing); E6 content coverage is
-  25/25. Strict E5/E6 F1 is 0.7347/0.76; the remaining 6 strict mismatches are
-  Table 7 TJ-condition inheritance differences.
+  25/25 under the G3 Gold. Strict E5/E6 F1 is 0.7347/0.76 on G3 Gold.
+- G4 candidate corrects six Table 7 common-condition references without
+  expanding the TJ row value. Provisional evaluation on that candidate gives
+  E6 strict 25/25 and E5 strict 24/25 (only 60 nA missing). The candidate is
+  pending human confirmation and is not frozen.
 
 Live validation status:
 
@@ -157,8 +162,8 @@ Full V2 + P0 regression with private fixtures:
 PYTHONPATH=backend python -m pytest backend/tests/v2 backend/tests/p0 -q
 ```
 
-Latest verified result: **358 passed**. Without private fixtures:
-**230 passed, 128 skipped**.
+Latest verified result: **360 passed**. Without private fixtures:
+**232 passed, 128 skipped**.
 
 Private fixtures are described in `FIXTURE_MANIFEST.json`. They are not
 committed. Use `V2_FIXTURE_ROOT` to point tests at an external fixture root.

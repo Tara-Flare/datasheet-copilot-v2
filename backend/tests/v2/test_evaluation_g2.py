@@ -15,7 +15,11 @@ from app.evaluation.annotation import (
     write_annotation_package,
 )
 from app.evaluation.coverage import CoverageManager
-from app.evaluation.matcher import evidence_matches, strict_compatible
+from app.evaluation.matcher import (
+    evidence_matches,
+    field_views,
+    strict_compatible,
+)
 from app.evaluation.metrics import compute_metrics
 from app.evaluation.normalization import (
     canonical_unit,
@@ -69,6 +73,7 @@ def _gold(
     parameter="dropout_voltage",
     source_scope="table:9",
     evidence=None,
+    value="1050",
 ):
     return GoldRecord(
         gold_id=gold_id,
@@ -76,7 +81,7 @@ def _gold(
         parameter_identity=parameter,
         evaluation_eligible=True,
         value_type="max",
-        value=value_spec("1050"),
+        value=value_spec(value),
         unit=UnitSpec(raw="mV", canonical=canonical_unit("mV")),
         conditions=to_condition_clauses(
             "TJ = 25°C",
@@ -99,6 +104,7 @@ def _prediction(
     row_index=1,
     source_hash="hash-1",
     source_scope=None,
+    value="1050",
 ):
     return PredictionRecord(
         prediction_id=prediction_id,
@@ -106,7 +112,7 @@ def _prediction(
         parameter_identity=parameter,
         source_scope=source_scope,
         value_type="max",
-        value=value_spec("1050"),
+        value=value_spec(value),
         unit=UnitSpec(raw="mV", canonical=canonical_unit("mV")),
         conditions=to_condition_clauses(
             "TJ = 25°C",
@@ -549,3 +555,38 @@ def test_tps7a02_annotation_worklist_and_draft_are_unreviewed(tmp_path):
         for row in rows
     )
     assert "gold_id" not in package
+
+
+def test_field_views_are_order_independent_for_committed_records():
+    gold = [
+        _gold(
+            gold_id="g1",
+            value="1",
+            evidence=_evidence("ev-t9-r1", row_index=1, source_hash="h1"),
+        ),
+        _gold(
+            gold_id="g2",
+            value="2",
+            evidence=_evidence("ev-t9-r2", row_index=2, source_hash="h2"),
+        ),
+    ]
+    predictions = [
+        _prediction(
+            prediction_id="p2",
+            value="2",
+            table_id=9,
+            row_index=2,
+            source_hash="h2",
+        ),
+        _prediction(
+            prediction_id="p1",
+            value="1",
+            table_id=9,
+            row_index=1,
+            source_hash="h1",
+        ),
+    ]
+    views = field_views(gold, predictions)
+
+    assert views["evidence"]["accuracy"] == 1.0
+    assert views["value_type"]["accuracy"] == 1.0

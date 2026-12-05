@@ -272,6 +272,7 @@ def _identity_flags(parameter: str, identity_text: str) -> list[str]:
                 "noise",
                 "psrr",
                 "accuracy",
+                "tolerance",
                 "δvout",
             )
         ):
@@ -284,6 +285,7 @@ def _identity_flags(parameter: str, identity_text: str) -> list[str]:
                 "short",
                 "groundcurrent",
                 "regulation",
+                "tolerance",
                 "δvout",
             )
         ):

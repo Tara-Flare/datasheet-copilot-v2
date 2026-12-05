@@ -92,7 +92,23 @@ def parse_table_defaults(lines: list[str]) -> dict[str, Any]:
     start = None
     for index, line in enumerate(lines):
         lowered = line.casefold()
-        if "specified at" in lowered or lowered.startswith("over operating"):
+        if (
+            "specified at" in lowered
+            or lowered.startswith("over operating")
+            or (
+                (
+                    "unless otherwise noted" in lowered
+                    and (
+                        lowered.startswith("at ")
+                        or " at " in lowered
+                    )
+                )
+                or (
+                    lowered.startswith("at ")
+                    and "=" in lowered
+                )
+            )
+        ):
             start = index
             break
     if start is None:
@@ -108,7 +124,12 @@ def parse_table_defaults(lines: list[str]) -> dict[str, Any]:
             break
         collected.append(line.strip())
     text = " ".join(collected)
-    text = re.sub(r"^Specified at\s+", "", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"^(?:Specified at|At)\s+",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
     text = re.sub(r"\s+and\s+", ", ", text)
     clauses = split_condition_text(text)
     conditions: list[str] = []

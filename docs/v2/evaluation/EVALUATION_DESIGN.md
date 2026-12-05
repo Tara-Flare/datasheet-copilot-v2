@@ -3,7 +3,7 @@
 - 日期：2026-12-05
 - V2 HEAD：`78af0ed`
 - 上游：`GOLD_DATASET_AUDIT.md`、`docs/v2/SCOPE.md` §8、`docs/v2/ARCHITECTURE.md` §10、`docs/v2/PRD.md` FR-14
-- 状态：G1 已实现；G2 scope/evidence/单人审核流程/独立 test 工作区已实现，等待人工审核。
+- 状态：G1/G2/G3 已实现；G4 统一提参规范已建立，等待新版 Gold 人工确认与 held-out 审核。
 - 本轮未调用真实 LLM，未修改 Agent/Validator/Gate/Gold。
 
 ## 0. G1 实施状态
@@ -47,9 +47,9 @@ PYTHONPATH=backend python -m app.evaluation.cli test-set ...
 当前验证结果：
 
 ```text
-Full V2/P0:          358 passed
+Full V2/P0:          360 passed
 Original 317:        no regression
-No private fixtures: 230 passed / 128 skipped
+No private fixtures: 232 passed / 128 skipped
 New G1 tests:        15
 New G2 tests:        12
 ```
@@ -120,6 +120,21 @@ Scope 规则：
 - E5 重新按冻结 Gold 评测：strict 18/25；内容级 24/25，唯一值漏提是 60 nA。
 - E6 真实六参数并行验收：25/25 validated/committed/exported；60 nA 已提取并入库；strict 19/25，剩余 6 条 Table 7 记录缺少 TJ 数值范围条件。
 - 详细报告：`G3_IMPLEMENTATION_REPORT.md`；现场见 `LIVE_LLM_EVALUATION.md`。
+
+## 0.3 G4 统一提参规范
+
+统一规范：`EXTRACTION_SPEC.md`。
+
+关键口径：
+
+- 项目定位是 Datasheet 结构化提参 Agent，不是硬件知识推理系统。
+- 记录必须包含身份、数值、单位、Min/Typ/Max、行级条件、表头公共条件、适用脚注、型号范围和证据。
+- 公共条件按原文保留；**不强制把公共条件中的引用展开为其他独立参数行的具体数值**。
+- 脚注只按行内 marker 绑定。
+- Evaluator strict 条件匹配比较记录中保存的条件，不要求 Evaluator 自行展开引用。
+- 不降低 strict 标准，不针对 TPS7A02 硬编码，不以提高 F1 为修改目标。
+
+G3 的 Table 7 六条差异在新规范下属于 Gold 条件口径问题：旧 G3 Gold 把同表 TJ 行数值复制进 input/output/output_current 条件；新版候选应保留表头公共条件本身，不强制展开 TJ 数值。旧 G3 冻结 Gold 不覆盖。
 
 ---
 
@@ -420,6 +435,7 @@ GoldAdapter:
 - 范围条件必须保持上下界与单位。
 - 脚注 prose 只提取可识别 clause，不整句复制。
 - 条件来源必须保留 `row/table/section/footnote` 与 evidence ID。
+- 表头公共条件按原文保留；不强制展开其引用的其他参数行数值。
 - 冲突条件标记 `condition_conflicts`，不自动合并。
 
 ## 5. Evaluator 设计

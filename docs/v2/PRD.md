@@ -5,6 +5,8 @@
 **项目类型：** AI Agent 工程化求职项目\
 **产品定位：** 基于 AI Agent 的电子元器件 Datasheet 智能参数提取与校验系统
 
+> **G4 统一提参规范：** 参数身份、数值、单位、Min/Typ/Max、行级条件、表头公共条件、脚注、型号范围与证据的统一要求见 `docs/v2/evaluation/EXTRACTION_SPEC.md`。公共条件中的引用不强制展开为其他独立参数行的具体数值；不得用硬件常识补全 Datasheet 未披露的信息。
+
 > 本文件基于 PRD v0.3、Phase 0.2 需求评审意见、`docs/PHASE_0.1_ARCHITECTURE_AUDIT.md` 与 `docs/v2/PHASE_0.2_DESIGN_DECISIONS.md` 生成。\
 > 本文件只定义产品需求与验收边界，不定义 Document Graph、Parameter Graph、State、Tool Registry、数据库 Schema 等实现方案。尚未确定的内容统一标记为“待 SCOPE 确认”或“待 ARCHITECTURE 设计”。
 

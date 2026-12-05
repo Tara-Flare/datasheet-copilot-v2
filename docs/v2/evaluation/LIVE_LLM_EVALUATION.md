@@ -1033,3 +1033,76 @@ uses. This is a condition-completeness issue, not a value/extraction error.
 /data/data1/sys/jupyter-lab/v2-eval-runs/g3-20261205T141109Z/e5_eval/
 /data/data1/sys/jupyter-lab/v2-live-runs/tps7a02-sixparam-e6-par-live-20261205T141609Z/
 ```
+
+## 24. G4 Unified Specification and Provisional Acceptance
+
+### 24.1 Unified extraction spec
+
+New `docs/v2/evaluation/EXTRACTION_SPEC.md` defines the project as a
+Datasheet structured-extraction Agent, not a hardware reasoning system. It
+records identity, value, unit, Min/Typ/Max, row conditions, table-header
+common conditions, applicable footnotes, variant scope and evidence.
+
+The spec does not require expanding a common-condition reference into another
+parameter row's numeric value. This changes the Table 7 interpretation: the
+common condition `over operating junction temperature range` is kept as
+written; the TJ row value is not copied into every input/output/current row.
+
+### 24.2 G4 Gold candidate
+
+```text
+dataset_version: tps7a02-sixparam-gold-g4-candidate-20261205
+parent G3 freeze: d622e926bd83ff07f630f48dd663c37a3c9906433f4945fb4c8d9f7d8004d1a0
+records: 25
+changed records: 6
+freeze: not_frozen
+review status: pending
+```
+
+Only the six Table 7 input/output/output-current records changed: the expanded
+`TJ = -40°C to 125°C` clause was removed; the common condition remains. The G3
+frozen Gold is unchanged.
+
+### 24.3 Provisional E5/E6 evaluation
+
+Candidate is not confirmed or frozen; results are provisional.
+
+| Run | Stage | TP | FP | FN | Precision | Recall | F1 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| E5 | candidate/validated/committed | 24 | 0 | 1 | 1.0 | 0.96 | 0.9796 |
+| E6 | candidate/validated/committed | 25 | 0 | 0 | 1.0 | 1.0 | 1.0 |
+
+E5 still only misses the historical 60 nA value. E6 has no missing or extra
+records and all field accuracies are 1.0.
+
+### 24.4 Committed field diagnostic fix
+
+The G3 Committed field diagnostic anomaly was caused by order-sensitive `zip`
+pairing inside `field_views`, not by PredictionAdapter. Committed records now
+link by a stable signature excluding the diagnosed field; Committed field
+accuracy returns to 1.0. Official strict P/R/F1 was already based on maximum
+bipartite matching and was not affected.
+
+### 24.5 Held-out packages
+
+Three source-only review packages were regenerated/updated:
+
+| Document | Review rows | Draft rows |
+|---|---:|---:|
+| MCP1700 | 10 | 18 |
+| SPX3819 | 42 | 61 |
+| TLV702 | 30 | 45 |
+
+They include page/table/row evidence, raw row text, common conditions, row
+conditions, applicable footnotes, effective conditions, exclusion reasons and
+QC flags for variant scope, merged cells, cross-page continuation, missing
+units/conditions and multi-value cells. All rows remain `unreviewed`; no Gold
+or Candidate answers are included.
+
+ZIP:
+
+```text
+/data/data1/sys/jupyter-lab/v2-eval-runs/g4-20261205T154105Z/g4_holdout_review_packages.zip
+```
+
+No held-out extraction experiment was run.

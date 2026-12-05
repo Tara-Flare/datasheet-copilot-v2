@@ -6,6 +6,7 @@ from collections import defaultdict
 from typing import Callable
 
 from app.evaluation.normalization import (
+    canonical_condition_set,
     conditions_equivalent,
     measurement_equivalent,
     normalize_text,
@@ -128,6 +129,13 @@ def unit_matches(gold: GoldRecord, pred: PredictionRecord) -> bool:
 
 
 def condition_matches(gold: GoldRecord, pred: PredictionRecord) -> bool:
+    """Compare stored condition clauses without expanding references.
+
+    Table-header common conditions are compared as recorded. The Evaluator
+    does not expand a reference such as "over operating junction temperature
+    range" into another parameter row's numeric value.
+    """
+
     return conditions_equivalent(
         gold.conditions,
         pred.conditions,
@@ -286,6 +294,29 @@ def _pred_base_key(pred: PredictionRecord) -> tuple:
     )
 
 
+def _link_signature(record, field: str) -> tuple:
+    """Stable secondary key that excludes the field being diagnosed.
+
+    Field accuracy must not depend on the order in which Candidate,
+    Validated or Committed records happen to be emitted.
+    """
+
+    parts: list[object] = []
+    if field != "value_type":
+        parts.append(normalize_text(record.value_type))
+    if field != "value":
+        parts.append(normalize_text(record.value.numeric or record.value.raw))
+    if field != "unit":
+        parts.append(
+            normalize_text(record.unit.canonical or record.unit.raw)
+        )
+    if field != "conditions":
+        parts.append(canonical_condition_set(record.conditions))
+    if field != "evidence":
+        parts.append(_location_key(record.evidence.primary))
+    return tuple(parts)
+
+
 def field_views(
     gold: list[GoldRecord],
     predictions: list[PredictionRecord],
@@ -371,6 +402,17 @@ def field_views(
             p_indices = pred_groups.get(key, [])
             if len(g_indices) > 1 or len(p_indices) > 1:
                 ambiguous_keys += 1
+            g_indices = sorted(
+                g_indices,
+                key=lambda index: _link_signature(gold[index], field),
+            )
+            p_indices = sorted(
+                p_indices,
+                key=lambda index: _link_signature(
+                    predictions[index],
+                    field,
+                ),
+            )
             for g_index, p_index in zip(g_indices, p_indices):
                 linked += 1
                 if comparator(gold[g_index], predictions[p_index]):

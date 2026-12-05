@@ -4,6 +4,8 @@
 - 适用：TPS7A02 61 行工作包 + 3 份 held-out test 文档
 - 原则：**人工确认才进入 Gold；建议值不是 Gold；不得自动批准、不得自动冻结。**
 
+> **G4 统一规范：** 参数、条件、脚注、型号和证据口径以 `EXTRACTION_SPEC.md` 为准。表头公共条件按原文记录；不强制把公共条件中的引用展开成其他独立参数行的具体数值。脚注只按行内 marker 绑定。
+
 ## 1. 文件在哪里
 
 G2 产物在仓库外的运行目录：
@@ -77,7 +79,7 @@ TPS7A02 审核包共 61 行 source worklist。G2 final 预填建议为 68 行 va
    - `gold_value`：只填数值或原始非数值表达式
    - `gold_value_type`：`min` / `typ` / `max`
    - `gold_unit`：原始单位（如 `mV`、`µA`、`%`）
-   - `gold_conditions`：完整测试条件；多个条件用 `;` 或 `|` 分隔
+   - `gold_conditions`：明确适用的行级条件 + 表头公共条件 + 适用脚注条件；多个条件用 `;` 或 `|` 分隔。公共条件引用按原文保留，不强制展开为其他参数行数值。
    - `review_status=confirmed`
    - `reviewer=<你的 ID>`
 5. 排除行填写 `review_status=rejected` 和 `rejected_reason`。
