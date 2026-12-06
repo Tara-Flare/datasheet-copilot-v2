@@ -980,14 +980,52 @@ def _table_entries(
     return sorted(entries, key=lambda item: item.table_id)
 
 
+def _is_footer_line(text: str) -> bool:
+    lowered = str(text or "").casefold()
+    return any(
+        marker in lowered
+        for marker in (
+            "submit documentation",
+            "product folder links",
+            "copyright",
+            "rev.",
+            "www.",
+            "ds2000",
+        )
+    ) or bool(re.search(r"\bpage\s*\d+\b", lowered))
+
+
+def _is_footnote_boundary(text: str) -> bool:
+    line = str(text or "").strip()
+    if not line:
+        return True
+    if SECTION_RE.match(line) or TABLE_TITLE_RE.match(line):
+        return True
+    words = re.findall(r"[A-Za-z][A-Za-z0-9]+", line)
+    if SECTION_KEYWORD_RE.search(line) and len(words) <= 8:
+        return True
+    if line == line.upper() and 1 <= len(words) <= 8:
+        return True
+    if re.match(
+        r"^(?:PARAMETER|SYMBOL|MIN|MAX|TYP|UNIT|PIN\b)",
+        line,
+        flags=re.IGNORECASE,
+    ):
+        return True
+    return False
+
+
 def _extract_footnotes(pages: list[dict]) -> list[FootnoteEntry]:
     footnotes: list[FootnoteEntry] = []
 
     for page in pages:
         page_no = int(page["page"])
-        for line in _page_lines(page):
-            match = FOOTNOTE_RE.match(line)
+        lines = _page_lines(page)
+        index = 0
+        while index < len(lines):
+            match = FOOTNOTE_RE.match(lines[index])
             if not match:
+                index += 1
                 continue
             number = (
                 match.group(1)
@@ -995,7 +1033,19 @@ def _extract_footnotes(pages: list[dict]) -> list[FootnoteEntry]:
                 or match.group(5)
             )
             marker = f"({number})"
-            text = line.strip()
+            parts = [lines[index].strip()]
+            index += 1
+            while index < len(lines):
+                next_line = lines[index].strip()
+                if (
+                    FOOTNOTE_RE.match(next_line)
+                    or _is_footer_line(next_line)
+                    or _is_footnote_boundary(next_line)
+                ):
+                    break
+                parts.append(next_line)
+                index += 1
+            text = " ".join(parts)
             footnotes.append(
                 FootnoteEntry(
                     footnote_id=f"fn-p{page_no}-{number}",

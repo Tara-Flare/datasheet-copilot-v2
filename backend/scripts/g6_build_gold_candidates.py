@@ -108,6 +108,21 @@ def _bold_cells(
     return result
 
 
+def _evidence_dict(evidence) -> dict[str, Any] | None:
+    if evidence is None:
+        return None
+    return {
+        "kind": evidence.kind,
+        "evidence_id": evidence.evidence_id,
+        "page": evidence.page,
+        "table_id": evidence.table_id,
+        "row_index": evidence.row_index,
+        "fragment_index": evidence.fragment_index,
+        "text": evidence.text,
+        "source_hash": evidence.source_hash,
+    }
+
+
 def _footnote_evidence(store, evidence) -> list[dict[str, Any]]:
     result = []
     for note in store.footnotes_for_evidence(evidence):
@@ -189,10 +204,14 @@ def _build_conditions(
     table_condition_set = {
         item.strip().casefold() for item in table_defaults
     }
+    row_condition_set = {
+        item.strip().casefold() for item in row_clauses
+    }
     conditions = [
         item for item in conditions
         if not (
             item.strip().casefold() in table_condition_set
+            and item.strip().casefold() not in row_condition_set
             and condition_variable(item) in row_variables
         )
     ]
@@ -392,12 +411,36 @@ def _candidate_record(
     record["conditions"] = [
         clause.model_dump(mode="json") for clause in clauses
     ]
+    refreshed_auxiliary = []
+    for item in record["evidence"].get("auxiliary", []):
+        try:
+            stored = ingest.evidence_store.get(item["evidence_id"])
+        except Exception:  # noqa: BLE001 - candidate boundary
+            # Drop stale G5 custom footnote IDs; the real store IDs are
+            # added below from footnotes_for_evidence().
+            continue
+        refreshed = _evidence_dict(stored)
+        if refreshed:
+            refreshed_auxiliary.append(refreshed)
+    if sample == "doc_44919ee695b5d6ef" and table_id == 2:
+        for note in ingest.index.footnotes:
+            if note.page == 3 and note.marker == "(6)":
+                try:
+                    stored = ingest.evidence_store.get(
+                        f"ev-fn-{note.footnote_id}"
+                    )
+                    refreshed = _evidence_dict(stored)
+                except Exception:  # noqa: BLE001
+                    refreshed = None
+                if refreshed:
+                    auxiliary.append(refreshed)
     for item in auxiliary:
         if all(
             existing.get("evidence_id") != item["evidence_id"]
-            for existing in record["evidence"].get("auxiliary", [])
+            for existing in refreshed_auxiliary
         ):
-            record["evidence"].setdefault("auxiliary", []).append(item)
+            refreshed_auxiliary.append(item)
+    record["evidence"]["auxiliary"] = refreshed_auxiliary
     record["provenance"] = dict(record.get("provenance") or {})
     record["provenance"].update({
         "g7_candidate": True,
@@ -542,7 +585,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         candidate = json.loads(json.dumps(frozen, ensure_ascii=False))
         candidate["dataset_version"] = (
-            frozen["dataset_version"].replace("-g5-", "-g6-candidate-")
+            frozen["dataset_version"].replace("-g5-", "-g7-candidate-")
         )
         candidate["source"] = {
             **candidate.get("source", {}),
@@ -602,7 +645,7 @@ def main(argv: list[str] | None = None) -> int:
         g4_candidate_path.read_text(encoding="utf-8")
     )
     g4_new = json.loads(json.dumps(g4_candidate, ensure_ascii=False))
-    g4_new["dataset_version"] = "tps7a02-sixparam-gold-g6-candidate-20261206"
+    g4_new["dataset_version"] = "tps7a02-sixparam-gold-g7-candidate-20261206"
     g4_new["source"] = {
         **g4_new.get("source", {}),
         "parent_candidate": g4_candidate.get("dataset_version"),

@@ -1132,7 +1132,7 @@ class V2Validator:
                 "PARAMETER_ROW_STATE_MISMATCH",
                 "Quiescent current requires explicit enabled-state "
                 "evidence; the source row is disabled or state is unclear",
-                "error",
+                "error" if state_text == "disabled" else "pending",
             )
         if (
             candidate.parameter_name == "shutdown_current"
@@ -1144,7 +1144,7 @@ class V2Validator:
                 "PARAMETER_ROW_STATE_MISMATCH",
                 "Shutdown current requires explicit disabled-state "
                 "evidence",
-                "error",
+                "error" if state_text == "enabled" else "pending",
             )
 
         requested = _tokens(candidate.parameter_name)
@@ -1278,6 +1278,12 @@ class V2Validator:
             for atom in _condition_atoms(part)
         ]
         if len(atoms) != len(numbers):
+            _append_issue(
+                issues,
+                "MULTI_VALUE_BINDING_AMBIGUOUS",
+                "Multi-value source cell cannot be paired one-to-one with "
+                "row conditions",
+            )
             return
         value_index = None
         for index, number in enumerate(numbers):
@@ -1285,6 +1291,12 @@ class V2Validator:
                 value_index = index
                 break
         if value_index is None:
+            _append_issue(
+                issues,
+                "MULTI_VALUE_BINDING_AMBIGUOUS",
+                "Candidate value is not uniquely positioned in the source "
+                "multi-value cell",
+            )
             return
         candidate_conditions = canonical_condition_text(
             candidate.test_conditions or ""
@@ -1294,7 +1306,15 @@ class V2Validator:
             for index, atom in enumerate(atoms)
             if canonical_condition_text(atom) in candidate_conditions
         ]
-        if len(matching) == 1 and matching[0] != value_index:
+        if len(matching) != 1:
+            _append_issue(
+                issues,
+                "MULTI_VALUE_BINDING_AMBIGUOUS",
+                "Candidate conditions do not uniquely select one paired "
+                "source condition",
+            )
+            return
+        if matching[0] != value_index:
             _append_issue(
                 issues,
                 "VALUE_CONDITION_MISMATCH",

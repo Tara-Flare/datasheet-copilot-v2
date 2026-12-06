@@ -1,243 +1,228 @@
-# G7 Implementation Report
+# G7 Final Implementation Report
 
 - 日期：2026-12-06
-- 范围：G6 遗留代码修复、Gold 候选修正、G5 历史预测离线回归、最终验收准备
-- 状态：**代码修复与离线验证完成；Gold candidate 已生成但未批准、未冻结；未调用真实 LLM。**
-- 约束：未新增 Datasheet，未扩大六参数范围，未重新设计 Agent；未覆盖历史冻结 Gold 或 E0–E6 现场；未操作 V1；未创建 Tag；本轮未提交。
+- 范围：G6 遗留修复、G7 Gold 统一与冻结、历史预测复评、四份文档真实六参数回归
+- 状态：**G7 Gold 已冻结；四份真实六参数回归已执行；全部停在 HITL，未自动批准。**
+- 约束：未新增 Datasheet、未扩大六参数范围、未重新设计 Agent；未覆盖历史 G3/G4/G5 冻结 Gold 或 E0–E6 现场；未修改 V1；未创建 Tag。
 
-## 1. G7 结论
+## 1. 最终结论
 
-G7 修复了 G6 的三个关键遗留问题：
+G7 完成：
 
-1. 删除全局 `VEN > 0.4 V` 状态判断，改为只使用文档明确 enabled/disabled 证据。
-2. SPX3819 禁用条件下的 Quiescent Current 不再错误放行；也未映射为 shutdown_current。
-3. 多值单元格必须通过“数值位置 ↔ 条件位置”绑定校验；增加条件互换反例。
-4. 粗体和全温标记绑定到具体数值单元格，不再使用整页数值集合或物理行直接判断。
-5. Gold candidate 修正 IL/ILOAD 冲突、SPX 10/60/80 mV 条件、table/footnote source evidence、TPS7A02 cross-table provenance、split 统一为 development。
+1. MCP1700 两条 Quiescent Current 恢复 `VIN = VR + 1 V`。
+2. 修复 MCP1700 Note 5 脚注证据截断，并刷新所有辅助 footnote 证据。
+3. 多值单元格无法可靠配对时进入 `pending_review`；使能状态不明确时进入 `pending_review`，不再猜测或错误放行。
+4. 统一 G7 dataset version，并检查全部 table/footnote 条件 Evidence ID 的真实性、完整性和适用范围。
+5. 冻结 G7 Gold（4 份文档，62 条记录）。
+6. 在同一冻结 Gold、同一 Evaluator 下复评历史预测，并执行 TPS7A02 / MCP1700 / SPX3819 / TLV702 真实六参数回归。
+7. 完成全量测试、报告、验收 ZIP、README 更新与 Git 提交推送。
 
-所有优化后指标仅作为**开发回归成绩**，不是新的独立泛化成绩。
+所有成绩均标记为**开发回归成绩**，不是新的独立泛化成绩。
 
-## 2. 代码修复
+## 2. 代码最终修复
 
-### 2.1 删除全局 VEN 阈值
+### 2.1 MCP1700 Quiescent Current 与 Note 5
 
-- `backend/app/skills/schema.py`
-  - `_condition_has_enabled` 不再接受任意 `VEN > 0.4 V`。
-  - `_condition_has_disabled` 不再使用硬编码 `VEN <= 0.4 V`。
-  - 仅保留显式文本：`enabled` / `disabled` / `shutdown` / `standby` / `VEN=1` 等。
+- 修复条件解析中 table `VIN = VR + 1 V` 被 row 同名条件误删的问题；两条 Quiescent Current 现在保留：
+  - `VIN = VR + 1 V`
+  - `IL = 0 mA`
+  - `COUT`、`CIN`、`TA` / `TJ` 条件。
+- 脚注提取支持多行 continuation：
+  - Note 5 现在完整为
+    `Dropout voltage is defined as the input to output differential at which the output voltage drops 2% below its measured value with a VR + 1V differential applied.`
+  - Note 6 多行热耗散说明完整保留。
+- G7 候选刷新所有 auxiliary footnote evidence；旧 G5 自定义 footnote ID 不再保留，统一使用正式 EvidenceStore ID：
+  - `ev-fn-fn-p3-1`
+  - `ev-fn-fn-p3-5`
+  - `ev-fn-fn-p3-6`
 
-- `backend/app/validation/v2_validator.py`
-  - 新增 `_document_condition_state`：只根据文档明确证据判断状态：
-    - 文档中存在 `Enable pin high (enabled)` 等行时，匹配其阈值；
-    - 文档中存在 `Enable pin low (disabled)` / `Logic low ... shutdown` 时，匹配 disabled；
-    - 无明确证据则返回 `None`。
-  - 新增 `_document_has_enable_pin`：仅当文档存在 `VEN/ENABLE/VENABLE/EN` 引脚时启用状态门控；MCP1700 无 enable pin，不强行要求 enabled 文本。
-  - Quiescent Current 在存在 enable pin 且状态不明确/disabled 时产生
-    `PARAMETER_ROW_STATE_MISMATCH`。
-  - Shutdown Current 在存在 enable pin 且状态不是 disabled 时产生同样错误。
+### 2.2 保守 pending_review
 
-结果：
+- 多值 source cell 无法建立“数值位置 ↔ 条件位置”唯一配对时：
+  - 新错误码 `MULTI_VALUE_BINDING_AMBIGUOUS`，severity `pending`；
+  - 不进入 validated。
+- 多值配对错误时：
+  - `VALUE_CONDITION_MISMATCH`，severity `error`。
+- 使能状态：
+  - 明确 disabled 的 Quiescent → `invalid`；
+  - 明确 enabled 的 Shutdown → `invalid`；
+  - 状态不明确 → `pending_review`；
+  - 不再使用全局 `VEN > 0.4 V` 猜测。
+
+### 2.3 删除全局 VEN 阈值
+
+- `VEN > 0.4 V` 全局判断已删除。
+- 状态只来自文档明确证据：
+  - `Enable pin high (enabled)`；
+  - `Enable pin low (disabled)`；
+  - `Logic high ... enable` / `Logic low ... shutdown`；
+  - `VEN = VIN`、`VEN = 0` 等显式条件。
+- 文档无 enable pin 时不强制要求 enabled 文本。
+
+### 2.4 保留 G6 修复
+
+保留章节识别、单位归一化、`Note N` / 裸上标脚注、section conditions 传递、Evaluator `confirmed_absent` 计 FP 等。
+
+## 3. G7 Gold 冻结
+
+| 文档 | dataset_version | document_id | Records | Freeze SHA256 |
+|---|---|---|---:|---|
+| TPS7A02 | `tps7a02-sixparam-gold-g7-20261206` | `doc_ed213c153f1db847` | 25 | `545bce6b57a678703a6635d01204034389a01ae8efcd561600678c9048304609` |
+| MCP1700 | `mcp1700-sixparam-gold-g7-20261206` | `doc_44919ee695b5d6ef` | 10 | `2bb8b71633f5891d4585053c1364c06a0805bfb24ecbaf5b1d78eb254a67e973` |
+| SPX3819 | `spx3819-sixparam-gold-g7-20261206` | `doc_43b63129331150a2` | 12 | `0566606e8e7289cfde3fe540138c18a8ab100f172da899d25e5852301eb9156e` |
+| TLV702 | `tlv702-sixparam-gold-g7-20261206` | `doc_99b2370e84344870` | 15 | `b5480b61f9741842885a61ee3dfd0e574dd13b7dbbf088b48091fe9c9801fe21` |
+
+Combined manifest SHA256：
 
 ```text
-SPX3819 VENABLE ≤ 0.4V / = 0.25V Quiescent  → invalid（正确拒绝）
-TLV702 VEN = 0.9V / IOUT = 0mA Quiescent    → validated
-MCP1700 无 enable pin Quiescent              → validated
+db49241e6aea77daaac20004ff765c45dcaa65729729eb4039f3d89afcaab6d5
 ```
 
-SPX3819 的禁用条件 Quiescent 不映射 shutdown_current。
-
-### 2.2 多值单元格绑定
-
-`V2Validator` 新增：
-
-- `_paired_source_condition`：按 source 数值顺序与 row condition 顺序配对。
-- `_check_multi_value_binding`：候选值索引必须与候选条件索引一致。
-- 新错误码：`VALUE_CONDITION_MISMATCH`。
-
-示例：
+冻结状态：
 
 ```text
-source: 250 200
-row:    For VR ≥ 2.5V   For VR < 2.5V
-250 + VR ≥ 2.5V  → validated
-250 + VR < 2.5V  → invalid VALUE_CONDITION_MISMATCH
-200 + VR < 2.5V  → validated
-200 + VR ≥ 2.5V  → invalid VALUE_CONDITION_MISMATCH
-```
-
-正确配对时，`_check_conditions` 只要求该数值对应的 paired condition，而不是整行两个条件。
-
-### 2.3 粗体与全温标记绑定
-
-- MCP1700 粗体检测从“整页 bold 数字集合”改为：
-  - 读取 raw table cell bbox；
-  - 与 PyMuPDF bold span bbox 做重叠匹配；
-  - 记录 `(table_id, row_index, cell_text)`。
-- 粗体状态写入 `provenance.boldface_value`。
-- 仅粗体记录使用 `TJ = -40°C to +125°C`；非粗体保留 `TA = +25°C`。
-- SPX3819 `·` 标记只应用到该行 `max` 数值；`full_temperature` 只在该 max 记录为 true。
-- 不再按整页数值集合或物理行直接判断。
-
-### 2.4 保留 G6 已完成修复
-
-保留：
-
-- 通用规格章节识别和最近前置 heading 关联；
-- 单位 `UNIT` / `Units` 归一化；
-- `Note N`、`(N)`、裸上标脚注提取；
-- `read_table` 的 section conditions/notes/full_temperature；
-- Evaluator `confirmed_absent` 计 FP；
-- 多值 source cell 接受和条件别名。
-
-## 3. Gold 候选修复
-
-### 3.1 Candidate 列表
-
-| 文档 | G7 candidate version | Parent | Records | Changed |
-|---|---|---|---:|---:|
-| MCP1700 | `mcp1700-sixparam-gold-g7-candidate-20261206` | G5 frozen | 10 | 10 |
-| SPX3819 | `spx3819-sixparam-gold-g7-candidate-20261206` | G5 frozen | 12 | 12 |
-| TLV702 | `tlv702-sixparam-gold-g7-candidate-20261206` | G5 frozen | 15 | 15 |
-| TPS7A02 | `tps7a02-sixparam-gold-g7-candidate-20261206` | G4 candidate | 25 | 6 |
-
-候选路径：
-
-```text
-/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_candidates/
-```
-
-所有 candidate：
-
-```text
-review.status = pending
-freeze.status = not_frozen
+review.status = confirmed
+reviewer = g7_user_confirmation
 split = development
+freeze.status = frozen
+total records = 62
 ```
 
-### 3.2 MCP1700 IL/ILOAD 冲突
+历史 G3 冻结 Gold、G4 candidate、G5 frozen Gold 未修改。
 
-修复 6 条记录：
+### 3.1 split 与版本统一
 
-- quiescent_current 2 条：删除 table `ILOAD = 100 µA`，保留 row `IL = 0 mA`。
-- dropout_voltage 4 条：删除 table `ILOAD = 100 µA`，保留 row `IL = 250 mA` / `IL = 200 mA`。
+- 四份文档的 dataset/document/record/coverage split 全部为 `development`。
+- 版本号统一为 `*-sixparam-gold-g7-20261206`。
+- 仅对 MCP1700 VIN/Note 5 修复、source Evidence ID、版本/split 做最终落地；未重复审核无变更记录。
 
-`IL` / `ILOAD` 在 `condition_variable` 和 `resolve_conditions` 中统一为同一变量。
+### 3.2 Evidence ID QC
 
-### 3.3 SPX3819 Dropout 条件
+- 全部 table 条件绑定 section 或 table evidence。
+- 全部 footnote 条件绑定真实 footnote evidence。
+- G7 Gold 条件 clause：
+  - total 251；
+  - table 122；
+  - row 105；
+  - footnote 24。
+- table/footnote 条件仍指向主行 evidence：0。
+- 缺失或伪造 Evidence ID：0。
+- 每条 footnote 的 marker/table/page 适用范围通过 QC。
+- MCP Note 5/6 文本完整性通过 QC。
 
-- 恢复 10 mV / 60 mV / 80 mV 三条 Dropout 的 `IL = 100 µA`。
-- 其余 Dropout 保留 `IL = 50mA / 150mA / 500mA`。
-- 保留 `VIN`、`CL`、`VEN`、`TA=TJ=25°C` 公共条件。
-- `·` 标记的 max 值保留 `TJ = -40°C to +125°C`。
-- 结构化脚注条件：`VOUT > 2 V (Note 2)`，source evidence `ev-fn-fn-p3-2`。
+## 4. 历史预测复评与真实回归
 
-### 3.4 table/footnote 条件 source evidence
+### 4.1 运行设置
 
-G7 将条件来源从主行 evidence 拆分：
+四份文档分别执行一次真实六参数运行，独立 run_id、state/DB/export/cache；未针对测试文档调优。
 
-- `row` → primary row evidence（如 `ev-t2-r9`）
-- `table` → section evidence（如 `ev-sec-sec-p3-3`）或 table evidence（如 `ev-table-7`）
-- `footnote` → 真实 footnote evidence（如 `ev-fn-fn-p3-1`、`ev-fn-fn-p3-5`、`ev-fn-fn-p5-1`）
+| 文档 | Status | HITL batch | Tasks | Candidates | Validated | Repair R/A | Requests | Tools | Tokens | Time |
+|---|---|---:|---|---:|---:|---|---:|---:|---:|---:|
+| TPS7A02 | `awaiting_review` | 14 | succeeded 6 | 25 | 25 | 2/4 | 19 | 19 | 83,722 | 11.591 s |
+| MCP1700 | `awaiting_review` | 13 | succeeded 4 / awaiting 1 / failed 1 | 13 | 6 | 4/4 | 21 | 24 | 91,697 | 10.368 s |
+| SPX3819 | `awaiting_review` | 11 | succeeded 2 / failed 3 / awaiting 1 | 21 | 12 | 0/0 | 26 | 33 | 123,269 | 12.421 s |
+| TLV702 | `awaiting_review` | 2 | succeeded 6 | 14 | 14 | 3/7 | 18 | 19 | 66,815 | 9.580 s |
 
-G6 审计中约 140+ 条 table/footnote 条件仍指向主行 evidence；G7 已对全部
-table/footnote 条件重新绑定真实来源。
+HITL 原因：
 
-统计：
+- TPS7A02：14 条 `CONDITIONS_COMPLEX_REVIEW`。
+- MCP1700：13 条 `VARIANT_SCOPE_UNCONFIRMED`。
+- SPX3819：11 条 `VARIANT_SCOPE_UNCONFIRMED`。
+- TLV702：2 条 `CONDITIONS_COMPLEX_REVIEW`。
+
+未提交 approve/correct/reject；四份文档均未进入 Commit/Export。
+
+### 4.2 优化前后 Strict / Content F1
+
+“Before” = 历史预测在同一 G7 冻结 Gold、同一 Evaluator 下复评。
+“After” = G7 真实运行 Candidate 阶段。
+
+| 文档 | Before Strict F1 | Before Content F1 | After Strict F1 | After Content F1 |
+|---|---:|---:|---:|---:|
+| TPS7A02 | 1.0000 | 1.0000 | 0.4400 | 1.0000 |
+| MCP1700 | 0.0000 | 0.8696 | 0.0000 | 0.8695 |
+| SPX3819 | 0.0000 | 0.7500 | 0.0000 | 0.7742 |
+| TLV702 | 0.0000 | 0.9286 | 0.0000 | 0.9655 |
+| **Micro** | **0.3846** | **0.9023** | **0.1654** | **0.9173** |
+
+After Validated Content F1：
+
+| 文档 | Validated Strict F1 | Validated Content F1 |
+|---|---:|---:|
+| TPS7A02 | 0.4400 | 1.0000 |
+| MCP1700 | 0.0000 | 0.7500 |
+| SPX3819 | 0.0000 | 1.0000 |
+| TLV702 | 0.0000 | 0.9655 |
+| **Micro** | **0.1849** | **0.9580** |
+
+说明：
+
+- TPS7A02 Before strict 1.0 是 E6 历史预测；After 0.44 的主要原因是 Dropout 候选新增了 Gold 未包含的条件
+  `VOUT = VOUT(nom) x 95%`，content 仍为 1.0。
+- MCP1700 / SPX3819 / TLV702 的 identity/value/unit/evidence 基本正确；strict 失败集中在 conditions。
+- Strict 指标没有为了分数调整 Gold/Evaluator/Gate。
+
+### 4.3 Candidate / Validated / Committed
+
+| 文档 | Stage | Strict TP/FP/FN | P | R | F1 | Content TP/FP/FN | Content F1 | Macro F1 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| TPS7A02 | candidate | 11/14/14 | 0.4400 | 0.4400 | 0.4400 | 25/0/0 | 1.0000 | 0.8333 |
+| TPS7A02 | validated | 11/14/14 | 0.4400 | 0.4400 | 0.4400 | 25/0/0 | 1.0000 | 0.8333 |
+| TPS7A02 | committed | not reached | — | — | — | — | — | — |
+| MCP1700 | candidate | 0/13/10 | 0.0000 | 0.0000 | 0.0000 | 10/3/0 | 0.8695 | 0.0000 |
+| MCP1700 | validated | 0/6/10 | 0.0000 | 0.0000 | 0.0000 | 6/0/4 | 0.7500 | 0.0000 |
+| MCP1700 | committed | not reached | — | — | — | — | — | — |
+| SPX3819 | candidate | 0/19/12 | 0.0000 | 0.0000 | 0.0000 | 12/7/0 | 0.7742 | 0.0000 |
+| SPX3819 | validated | 0/12/12 | 0.0000 | 0.0000 | 0.0000 | 12/0/0 | 1.0000 | 0.0000 |
+| SPX3819 | committed | not reached | — | — | — | — | — | — |
+| TLV702 | candidate | 0/14/15 | 0.0000 | 0.0000 | 0.0000 | 14/0/1 | 0.9655 | 0.0000 |
+| TLV702 | validated | 0/14/15 | 0.0000 | 0.0000 | 0.0000 | 14/0/1 | 0.9655 | 0.0000 |
+| TLV702 | committed | not reached | — | — | — | — | — | — |
+
+汇总：
 
 ```text
-condition clauses: 249
-table:             122
-row:               103
-footnote:           24
-table/footnote clauses still using primary row evidence: 0
+candidate:  TP/FP/FN 11/60/51, micro P/R/F1 0.1549/0.1774/0.1654, content F1 0.9173
+validated:  TP/FP/FN 11/46/51, micro P/R/F1 0.1930/0.1774/0.1849, content F1 0.9580
+committed:  0/4 documents reached（全部 HITL）
 ```
 
-没有伪造 Evidence ID；无法解析的来源会写入 `provenance.unresolved_condition_sources`。
+### 4.4 错误分类
 
-### 3.5 适用脚注写入结构化条件
-
-- TLV702 Dropout 增加结构化 footnot condition：
-  `VDO is measured for devices with VOUT(nom) >= 2.35 V`
-  source `ev-fn-fn-p5-1`。
-- SPX3819 Dropout 增加 `VOUT > 2 V (Note 2)`，source `ev-fn-fn-p3-2`。
-- MCP1700 Note 1 / Note 5 从组合行条件拆成独立 footnote clause，分别绑定
-  `ev-fn-fn-p3-1` / `ev-fn-fn-p3-5`；Note 6 粗体规则通过结构化温度条件体现。
-
-### 3.6 TPS7A02 Table 7 provenance
-
-- 仅使用 Table 7 自身 section 的公共条件：
-  `over operating junction temperature range (unless otherwise noted)`
-- 不再把 Table 9 Electrical Characteristics 的 `VIN/IOUT/VEN/CIN/COUT` 写入 Table 7
-  provenance。
-- source evidence 使用真实 `ev-table-7`。
-- 保留 `g4_removed_conditions`，不展开 TJ，不覆盖 G3 冻结 Gold。
-
-### 3.7 split
-
-G5 三份文档的新版：
+Candidate missing 51：
 
 ```text
-dataset.split = development
-documents[].split = development
-records[].split = development
-coverage[].split = development
-splits = {"development": [...]}
+CONDITION_MISMATCH:      50
+VALUE_TYPE_MISMATCH:      1
 ```
 
-## 4. 离线回归
-
-使用 46 条 G5 candidate 预测 + 原始 PDF + 新 Validator/Gold candidate。
-
-### 4.1 Validator 状态迁移
-
-| 文档 | invalid→validated | invalid→pending | invalid→invalid | validated→validated | pending→pending |
-|---|---:|---:|---:|---:|---:|
-| MCP1700 | 4 | 8 | 1 | 0 | 0 |
-| SPX3819 | 0 | 12 | 7 | 0 | 1 |
-| TLV702 | 2 | 0 | 0 | 5 | 6 |
-| **合计** | **6** | **20** | **8** | **5** | **7** |
-
-MCP1700 的 4 条 invalid→validated：
+Validated missing 51：
 
 ```text
-quiescent_current 1.6 µA typ / 4 µA max
-output_current 250 mA / 200 mA（多值条件绑定后正确配对）
+CONDITION_MISMATCH:      46
+NO_PREDICTION_FOR_PARAMETER: 4
+VALUE_TYPE_MISMATCH:      1
 ```
 
-TLV702 的 2 条 invalid→validated：
+额外预测 60/46 主要为 conditions 不一致，而不是数值或单位错误。
 
-```text
-quiescent_current 35 µA typ / 55 µA max
-```
+字段准确率（Candidate）：
 
-SPX3819 quiescent 不再被错误放行：
+| 文档 | identity | value_type | value | unit | conditions | evidence |
+|---|---:|---:|---:|---:|---:|---:|
+| TPS7A02 | 1.000 | 1.000 | 1.000 | 1.000 | 0.440 | 1.000 |
+| MCP1700 | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 | 1.000 |
+| SPX3819 | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 | 1.000 |
+| TLV702 | 1.000 | 0.929 | 1.000 | 1.000 | 0.000 | 0.714 |
 
-```text
-VENABLE ≤ 0.4V / = 0.25V quiescent → invalid
-```
+### 4.5 HITL 与入库质量
 
-### 4.2 指标
-
-| 文档 | G5 frozen strict F1 | G7 candidate strict F1 | 说明 |
-|---|---:|---:|---|
-| MCP1700 | 0.0000 | 0.0000 | 历史预测仍缺公共条件 |
-| SPX3819 | 0.8276 | 0.0000 | evaluator FP 修正 + G7 Gold 增加真实公共条件，历史预测未重跑 |
-| TLV702 | 0.0000 | 0.0000 | 历史预测仍缺公共条件 |
-
-G5 frozen SPX3819 的 0.8276 是同一 Evaluator 口径下的开发回归成绩：
-confirmed_absent 的 quiescent 2 条 + shutdown 3 条预测计 5 个 FP。
-
-G7 candidate F1 下降不是代码回归，而是 Gold 条件补全后历史预测未重新提参。
-
-### 4.3 错误分类
-
-| 类别 | 数量/对象 | 状态 |
-|---|---|---|
-| Validator 误拒绝修复 | 6 条 | invalid→validated |
-| 真实提参错误 | 20 条 pending | 仍需 Agent 重新提参 |
-| 正确拒绝 | 8 条 invalid | accuracy/ambiguous/禁用态等 |
-| Gold 错误 | 43 candidate changed | 已输出 G7 candidate diff |
-| Evaluator 错误 | confirmed_absent 预测被排除 | 已修复，计 FP |
+- HITL：Tps 14 + MCP 13 + SPX 11 + TLV 2 = 40 条待人工复核。
+- 未自动批准，未进入 Commit/Export。
+- Committed 指标：0/4 文档到达。
+- `error_ingestion_rate`：`not_measured`。
+- 未进行人工入库正确性审计。
+- 保留失败案例作为项目局限，不继续扩大开发范围。
 
 ## 5. 测试
 
@@ -262,18 +247,10 @@ backend/tests/v2/test_evaluation_g7.py
 
 ```text
 /data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_candidates/
+/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_gold/
 /data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_regression/
-```
-
-关键文件：
-
-```text
-g7_candidates/g7_gold_candidate_summary.json
-g7_candidates/gold_candidate_diff_all.csv
-g7_candidates/test_*/gold_candidate.json
-g7_candidates/test_*/gold_candidate_diff.csv/md
-g7_regression/g7_g5_regression.json
-g7_regression/g7_g5_regression.md
+/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_eval/
+/data/data1/sys/jupyter-lab/v2-live-runs/g7-final-sixparam-20261206T110249Z/
 ```
 
 验收 ZIP：
@@ -283,15 +260,13 @@ g7_regression/g7_g5_regression.md
 /data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_acceptance.zip.sha256
 ```
 
-## 7. 最小人工确认清单
+## 7. 项目局限与后续
 
-1. G7 Gold candidate 是否接受为下一版 Gold；本轮不冻结。
-2. MCP1700 粗体值 `TJ = -40°C to +125°C`、非粗体 `TA = +25°C` 的解释。
-3. SPX3819 `·` 标记仅绑定该行 max 值，以及 `VOUT > 2 V (Note 2)` 的结构化条件。
-4. TLV702 Table 6 free-air 条件与 Table 8 公共条件的条件覆盖。
-5. TPS7A02 Table 7 只保留自身公共条件，不引入 Table 9 条件。
-6. 条件 source evidence 使用 section/table/footnote evidence 的口径。
-7. 确认后，在同一冻结 Gold、同一 Evaluator 下重新执行真实六参数回归；未确认前不冻结。
+- 四份真实运行全部停在 HITL；未产生 Committed 成绩。
+- Strict F1 低的主要原因是 conditions，而不是数值/单位/身份。
+- TPS7A02 Dropout 出现 Gold 未包含的额外条件，造成 strict 失败；可作为条件口径/Agent 条件生成问题保留。
+- 本轮未通过放宽 Gate 或修改审核口径提高分数。
+- 后续若继续，应只处理通用条件生成/变体 scope/HITL 流程，不扩大参数范围，不针对具体文档硬编码。
 
 ## 8. Git 状态
 
@@ -302,28 +277,4 @@ commit: final G7 commit on main (see git log -1)
 branch: main
 ```
 
-提交内容：
-
-```text
-modified:
-  README.md
-  backend/app/evaluation/evidence_rules.py
-  backend/app/evaluation/metrics.py
-  backend/app/evaluation/review.py
-  backend/app/parsing/document_index.py
-  backend/app/parsing/evidence_store.py
-  backend/app/skills/ldo/prompts.py
-  backend/app/skills/schema.py
-  backend/app/tools/datasheet.py
-  backend/app/validation/v2_validator.py
-untracked:
-  backend/scripts/g6_build_gold_candidates.py
-  backend/scripts/g6_regression_g5.py
-  backend/tests/v2/test_evaluation_g6.py
-  backend/tests/v2/test_evaluation_g7.py
-  docs/v2/evaluation/G6_ACCEPTANCE_SUMMARY.json
-  docs/v2/evaluation/G6_IMPLEMENTATION_REPORT.md
-  docs/v2/evaluation/G7_IMPLEMENTATION_REPORT.md
-```
-
-未创建 Tag；历史冻结 Gold、E0–E6 现场和 V1 未修改。Gold candidate 未冻结。
+工作区最终应保持干净；未创建 Tag；未提交私有数据；历史冻结 Gold、E0–E6 现场和 V1 未修改。

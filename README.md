@@ -35,6 +35,7 @@ Implemented and verified in this repository:
 - G5 real six-parameter cross-device evaluation and failure diagnosis
 - G6 generic section/condition/evaluator fixes with G5 offline regression
 - G7 explicit-state, multi-value binding, Gold source-evidence and final offline regression fixes
+- G7 frozen development Gold (62 records) and real four-document six-parameter regression
 
 G3 development acceptance:
 
