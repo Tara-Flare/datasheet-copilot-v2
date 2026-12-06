@@ -1,19 +1,22 @@
-# Datasheet Copilot V2.0
+# Datasheet Copilot V2.0.0
 
-Datasheet Copilot V2.0 is a CLI-driven LDO datasheet extraction system. It
+Datasheet Copilot V2.0.0 is a CLI-driven LDO datasheet extraction system. It
 combines a domain Skill, evidence-backed tool calling, a two-level
 Document/Parameter Graph, one unified Validator, a record-level Quality Gate,
 SQLite persistence, checkpoint recovery, HITL review and CSV/JSON export.
 
-This repository is the **V2.0 release candidate**. The release is frozen for
-delivery review; no Git tag is created until final publication approval.
+This repository is the **Datasheet Copilot V2.0.0 release**. The release is
+frozen, tagged and published for delivery; the project is positioned as a
+personal job-search portfolio project.
 
 ## Release snapshot
 
 | Item | Value |
 |---|---|
 | Version | `2.0.0` (`pyproject.toml`) |
-| Release status | Release candidate, pending final publication confirmation |
+| Release status | Released |
+| Git tag | `v2.0.0` (annotated) |
+| License | No open-source license declared (portfolio project) |
 | Python | 3.11+ (verified on 3.11.17) |
 | Parameter scope | Six LDO parameters, one PDF at a time |
 | Frozen development Gold | 62 records across 4 documents |
@@ -234,7 +237,7 @@ and a final Candidate payload. Fake mode never calls a real provider.
 
 ## Six-parameter extraction
 
-The frozen V2.0 scope contains exactly six parameters:
+The frozen V2.0.0 scope contains exactly six parameters:
 
 | Parameter | Meaning | Typical source | Main boundary |
 |---|---|---|---|
@@ -518,4 +521,4 @@ External acceptance artifacts (not committed):
 /data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_business_loop_acceptance.zip
 ```
 
-Release status: **ready for final publication review; no Tag created yet.**
+Release status: **released as `v2.0.0`; no open-source license is declared.**

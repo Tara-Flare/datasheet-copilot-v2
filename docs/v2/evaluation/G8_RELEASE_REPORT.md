@@ -1,14 +1,14 @@
-# G8 Final Release Report — Datasheet Copilot V2.0
+# G8 Final Release Report — Datasheet Copilot V2.0.0
 
 - 日期：2026-12-06
 - 版本：`2.0.0`
-- 状态：**Release candidate，等待最终发布确认；未创建 Git Tag。**
+- 状态：**已正式发布；annotated Git Tag `v2.0.0`。**
 - 范围：发布与交付整理、README/评测口径统一、完整回归、仓库完整性与可复现性检查
 - 约束：未新增 Datasheet；未重新标注或修改 Gold；未修改 Agent 主体功能；未覆盖历史实验；未追求 100% F1。
 
 ## 1. 发布结论
 
-Datasheet Copilot V2.0 已完成主体功能开发并进入发布候选状态。当前版本具备：
+Datasheet Copilot V2.0.0 已完成主体功能开发并正式发布。当前版本具备：
 
 - 六参数 LDO Datasheet 的端到端提取、证据校验、质量门禁、入库与导出；
 - Document Graph / Parameter Graph 双层工作流；
@@ -40,7 +40,7 @@ Datasheet Copilot V2.0 已完成主体功能开发并进入发布候选状态。
 
 ## 2. 测试收集范围核对
 
-历史 G7 验收摘要（`G7_ACCEPTANCE_SUMMARY.json`）记录 377 项 V2/P0 测试；本轮发布候选收集到 378 项。差异来自 G7 收尾新增的“合法零值回填”回归测试（V2 从 330 增至 331），P0 仍为 47 项。
+历史 G7 验收摘要（`G7_ACCEPTANCE_SUMMARY.json`）记录 377 项 V2/P0 测试；本轮发布收集到 378 项。差异来自 G7 收尾新增的“合法零值回填”回归测试（V2 从 330 增至 331），P0 仍为 47 项。
 
 | 范围 | Collected | 结果 |
 |---|---:|---|
@@ -181,10 +181,10 @@ No private:     262 passed / 116 deselected
 
 ### 6.1 仓库完整性
 
-- 发布候选提交前工作区干净；仅包含文档/测试改动，无运行时数据。
+- 发布提交前工作区干净；仅包含文档/测试改动，无运行时数据。
 - Git 对象库可读取；`git fsck` 仅报告历史 dangling blob，不是当前树损坏。
 - 历史冻结 Gold、E0–E6 现场、G5/G6/G7 验收记录未覆盖。
-- 未创建 Tag；等待最终发布确认。
+- 已创建并推送 annotated Tag `v2.0.0`；发布状态为 released。
 
 ### 6.2 依赖
 
@@ -224,11 +224,12 @@ No private:     262 passed / 116 deselected
 - [x] 最终完整回归执行。
 - [x] 无私有 fixture 回归执行。
 - [x] Gold 未修改；Agent 主体功能未修改。
-- [x] 历史实验未覆盖；未创建 Tag。
+- [x] 历史实验未覆盖。
+- [x] 创建并推送 annotated Tag `v2.0.0`。
 - [x] 敏感信息扫描完成。
 - [x] 依赖锁定与兼容性检查完成。
-- [ ] 最终发布确认（等待人工）。
-- [ ] 创建发布 Tag（等待最终确认）。
+- [x] 最终发布确认。
+- [x] 创建 annotated Tag `v2.0.0` 并推送。
 
 ## 8. 交付物
 
@@ -256,8 +257,8 @@ uv.lock
 
 ```text
 Version:          2.0.0
-Release state:    release candidate
-Tag:              none
-Final approval:   pending
-Subject code:     frozen for release review
+Release state:    released
+Tag:              v2.0.0 (annotated)
+Final approval:   completed
+Subject code:     frozen at release
 ```
