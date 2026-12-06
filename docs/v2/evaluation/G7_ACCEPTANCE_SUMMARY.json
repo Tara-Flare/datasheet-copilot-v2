@@ -5062,7 +5062,7 @@
     "regression": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_regression",
     "evaluation": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_eval",
     "run_root": "/data/data1/sys/jupyter-lab/v2-live-runs/g7-final-sixparam-20261206T110249Z",
-    "zip": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_acceptance.zip",
-    "zip_sha256_file": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_acceptance.zip.sha256"
+    "zip": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_final_acceptance.zip",
+    "zip_sha256_file": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_final_acceptance.zip.sha256"
   }
 }

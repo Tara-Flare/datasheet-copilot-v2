@@ -256,8 +256,8 @@ backend/tests/v2/test_evaluation_g7.py
 验收 ZIP：
 
 ```text
-/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_acceptance.zip
-/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_acceptance.zip.sha256
+/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_final_acceptance.zip
+/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g7_final_acceptance.zip.sha256
 ```
 
 ## 7. 项目局限与后续
