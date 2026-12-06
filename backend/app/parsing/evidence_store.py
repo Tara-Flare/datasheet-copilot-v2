@@ -12,6 +12,7 @@ import re
 from collections import defaultdict
 from typing import Iterable, Literal
 
+from app.parsing.normalization import normalize_header
 from app.schemas.document import (
     DocumentIndex,
     EvidenceRef,
@@ -68,9 +69,13 @@ def _raw_fields(columns: list[str], row: list[str]) -> dict[str, str]:
 
 def _raw_value(columns: list[str], row: list[str]) -> str:
     values = []
+    value_headers = {
+        "min", "minimum", "nom", "nominal",
+        "typ", "typical", "max", "maximum",
+    }
     for index, column in enumerate(columns):
-        header = column.strip().lower()
-        if header in {"min", "minimum", "nom", "nominal", "typ", "typical", "max", "maximum"}:
+        header = normalize_header(column)
+        if header in value_headers:
             value = _cell(row[index]) if index < len(row) else ""
             if value:
                 values.append(f"{column.strip()}={value}")
@@ -305,7 +310,7 @@ class EvidenceStore:
             parameter_name=_row_parameter_name(table.columns, row),
             raw_value=_raw_value(table.columns, row) or None,
             raw_unit=(
-                _field_value(table.columns, row, r"^unit$")
+                _field_value(table.columns, row, r"^units?$")
                 or None
             ),
             test_conditions=(
@@ -364,7 +369,7 @@ class EvidenceStore:
                 _field_value(
                     table.columns,
                     fragment.cells,
-                    r"^unit$",
+                    r"^units?$",
                 )
                 or None
             ),
@@ -519,7 +524,20 @@ class EvidenceStore:
                 for value in (evidence.raw_fields or {}).values()
             ),
         ))
-        return set(re.findall(r"\((\d+)\)", text))
+        markers = set(re.findall(r"\((\d+)\)", text))
+        markers |= {
+            match.group(1)
+            for match in re.finditer(
+                r"\bNote\s*(\d+)\b",
+                text,
+                flags=re.IGNORECASE,
+            )
+        }
+        parameter = str(evidence.parameter_name or "")
+        match = re.search(r"\s+(\d{1,2})\s*$", parameter)
+        if match:
+            markers.add(match.group(1))
+        return markers
 
     def footnotes_for_evidence(
         self,
@@ -537,9 +555,21 @@ class EvidenceStore:
                 continue
             if table_ids and not (table_ids & set(footnote.table_ids)):
                 continue
+            footnote_text = str(footnote.text or "")
             footnote_markers = set(
-                re.findall(r"\((\d+)\)", footnote.text or "")
+                re.findall(r"\((\d+)\)", footnote_text)
             )
+            footnote_markers |= {
+                match.group(1)
+                for match in re.finditer(
+                    r"\bNote\s*(\d+)\b",
+                    footnote_text,
+                    flags=re.IGNORECASE,
+                )
+            }
+            leading = re.match(r"\s*(\d{1,2})\s*:", footnote_text)
+            if leading:
+                footnote_markers.add(leading.group(1))
             if footnote_markers & markers:
                 result.append(footnote)
         return sorted(result, key=lambda item: item.evidence_id)

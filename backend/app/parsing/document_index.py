@@ -23,8 +23,39 @@ SECTION_RE = re.compile(
     r"^(?:\d+(?:\.\d+){0,4})\s+[A-Z][a-z]{2,}[A-Za-z0-9 /&().,'’\-]*$"
 )
 TABLE_TITLE_RE = re.compile(r"^Table\s+\d+-\d+\.\s*\S.*$")
-FOOTNOTE_RE = re.compile(r"^\((\d+)\)\s+(.+)$")
+FOOTNOTE_RE = re.compile(
+    r"^(?:Note\s*(\d+)\s*:\s*(.+)|\((\d+)\)\s+(.+)|(\d+)\s*:\s*(.+))$",
+    re.IGNORECASE,
+)
 PART_NUMBER_HEADER_RE = re.compile(r"part\s*number", re.IGNORECASE)
+SECTION_KEYWORD_RE = re.compile(
+    r"\b(?:"
+    r"ABSOLUTE\s+MAXIMUM|"
+    r"ELECTRICAL\s+(?:CHARACTERISTICS|SPECIFICATIONS)|"
+    r"(?:DC|AC)\s+CHARACTERISTICS|"
+    r"OPERATING\s+(?:RATINGS|CONDITIONS)|"
+    r"RECOMMENDED\s+OPERATING\s+CONDITIONS|"
+    r"TEMPERATURE\s+SPECIFICATIONS|"
+    r"THERMAL\s+(?:INFORMATION|RESISTANCE)|"
+    r"PIN\s+(?:ASSIGNMENT|DESCRIPTION|CONFIGURATION|FUNCTIONS)|"
+    r"ORDERING\s+INFORMATION|"
+    r"TYPICAL\s+(?:PERFORMANCE|APPLICATION)|"
+    r"FUNCTIONAL\s+BLOCK|"
+    r"GENERAL\s+DESCRIPTION|"
+    r"PACKAGE\s+(?:MARKING|OUTLINE|INFORMATION|OPTION|MATERIALS)|"
+    r"PRODUCT\s+IDENTIFICATION|"
+    r"REVISION\s+HISTORY|"
+    r"SPECIFICATIONS"
+    r")\b",
+    re.IGNORECASE,
+)
+TABLE_HEADER_RE = re.compile(
+    r"(?:\bPARAMETER\b.*\b(?:MIN|MAX|UNIT)\b|"
+    r"\bTEST\s+CONDITIONS\b.*\b(?:MIN|MAX|UNIT)\b|"
+    r"\bMIN\b.*\b(?:TYP|NOM)\b.*\bMAX\b.*\bUNIT\b|"
+    r"^VALUE\s+UNIT$)",
+    re.IGNORECASE,
+)
 UNIT_TEXT_RE = re.compile(
     r"^(?:[pnumkKMGTµu]?(?:V|A|Ω|F|H|Hz|s|S|W|C)"
     r"|%|°C|dB(?:m)?|µVRMS|V\s*RMS|mV\s*RMS)$"
@@ -75,21 +106,96 @@ def _page_lines(page: dict) -> list[str]:
     return [line.strip() for line in str(page.get("text", "")).splitlines() if line.strip()]
 
 
+def _heading_text(value: str) -> str:
+    return " ".join(str(value or "").split()).strip(" .")
+
+
+def _is_heading(value: str) -> bool:
+    """Recognize generic datasheet section headings, without vendor rules."""
+
+    text = _heading_text(value)
+    if not text or len(text) > 90:
+        return False
+    if "...." in text:
+        return False
+    if text.casefold().startswith(("note", "table ", "figure ")):
+        return False
+    if TABLE_HEADER_RE.search(text):
+        return False
+    if re.search(
+        r"\b(?:PART\s*NUMBER|BODY\s*SIZE|PIN\s*#|I/O|VALUE\s*UNIT)\b",
+        text,
+        flags=re.IGNORECASE,
+    ):
+        return False
+    if re.search(r"\b(?:19|20)\d{2}\b", text):
+        return False
+    if re.search(r"[•≤≥±]", text):
+        return False
+    if re.search(
+        r"\d+(?:\.\d+)?\s*(?:mV|V|mA|µA|uA|nA|°C|%|Ω|dB|µs|ms)\b",
+        text,
+        flags=re.IGNORECASE,
+    ):
+        return False
+    if re.search(r"\bRθ|Junction-to-", text):
+        return False
+    if SECTION_RE.match(text) or TABLE_TITLE_RE.match(text):
+        return True
+    words = [
+        word for word in re.findall(r"[A-Za-z][A-Za-z0-9]+", text)
+    ]
+    if SECTION_KEYWORD_RE.search(text) and len(words) <= 6:
+        return True
+    if re.search(r"\b[A-Z]{2,}\d+[A-Z0-9./-]*\b", text):
+        return False
+    if (
+        text == text.upper()
+        and 2 <= len(words) <= 12
+        and not all(len(word) <= 4 for word in words)
+    ):
+        return True
+    return False
+
+
+def _block_headings(page: dict) -> list[tuple[int, str, list[float] | None]]:
+    headings: list[tuple[int, str, list[float] | None]] = []
+    for index, block in enumerate(page.get("blocks", [])):
+        block_text = str(block.get("text", ""))
+        if not block_text.strip():
+            continue
+        lines = [line.strip() for line in block_text.splitlines() if line.strip()]
+        if not lines:
+            continue
+        joined = _heading_text(" ".join(lines))
+        if _is_heading(joined):
+            bbox = block.get("bbox")
+            headings.append((
+                index,
+                joined,
+                [float(value) for value in bbox]
+                if isinstance(bbox, (list, tuple)) and len(bbox) == 4
+                else None,
+            ))
+    return headings
+
+
 def _build_sections(pages: list[dict]) -> list[SectionEntry]:
     sections: list[SectionEntry] = []
 
     for page in pages:
         page_no = int(page["page"])
+        blocks = page.get("blocks", [])
         lines = _page_lines(page)
-        headings: list[tuple[int, str]] = []
+        headings = _block_headings(page) if blocks else []
 
-        for index, line in enumerate(lines):
-            # Skip table-of-contents rows; they are navigation, not content.
-            if "...." in line:
-                continue
-            if SECTION_RE.match(line) or TABLE_TITLE_RE.match(line):
-                headings.append((index, line))
-
+        if not headings:
+            # Fallback for synthetic/plain pages without usable blocks.
+            headings = [
+                (index, line, None)
+                for index, line in enumerate(lines)
+                if _is_heading(line)
+            ]
         if not headings:
             text = "\n".join(lines)
             if "table of contents" in text.lower():
@@ -107,13 +213,20 @@ def _build_sections(pages: list[dict]) -> list[SectionEntry]:
             )
             continue
 
-        for position, (start, title) in enumerate(headings, start=1):
+        for position, (start, title, bbox) in enumerate(headings, start=1):
             next_start = (
                 headings[position][0]
                 if position < len(headings)
-                else len(lines)
+                else len(blocks) if blocks else len(lines)
             )
-            body = lines[start:next_start]
+            if blocks:
+                body = [
+                    str(block.get("text", ""))
+                    for block in blocks[start:next_start]
+                    if str(block.get("text", "")).strip()
+                ]
+            else:
+                body = lines[start:next_start]
             text = "\n".join(body)
             sections.append(
                 SectionEntry(
@@ -121,7 +234,7 @@ def _build_sections(pages: list[dict]) -> list[SectionEntry]:
                     title=title,
                     page=page_no,
                     text=text,
-                    bbox=_bbox_for_text(page, title),
+                    bbox=bbox,
                     source_hash=_sha256_text(text),
                 )
             )
@@ -134,6 +247,84 @@ def _section_for_page(sections: list[SectionEntry], page_no: int) -> str | None:
         if section.page == page_no:
             return section.section_id
     return None
+
+
+def _table_top_left_bbox(
+    raw_table: dict | None,
+    page_height: float,
+) -> list[float] | None:
+    if not isinstance(raw_table, dict):
+        return None
+    bbox = raw_table.get("table_bbox")
+    if not isinstance(bbox, dict):
+        return None
+    try:
+        left = float(bbox["l"])
+        right = float(bbox["r"])
+        top = float(bbox["t"])
+        bottom = float(bbox["b"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if str(bbox.get("coord_origin", "")).upper() == "BOTTOMLEFT":
+        top = page_height - top
+        bottom = page_height - bottom
+    return [left, min(top, bottom), right, max(top, bottom)]
+
+
+def _section_for_table(
+    sections: list[SectionEntry],
+    table: dict,
+    raw_table: dict | None,
+    page_heights: dict[int, float],
+) -> str | None:
+    page_numbers = [
+        int(page)
+        for page in table.get("page_numbers", [])
+        if isinstance(page, int) or str(page).isdigit()
+    ]
+    if not page_numbers:
+        return None
+    page_no = page_numbers[0]
+    candidates = [
+        section
+        for section in sections
+        if section.page == page_no and section.bbox
+    ]
+    table_bbox = _table_top_left_bbox(
+        raw_table,
+        page_heights.get(page_no, 0.0),
+    )
+    if table_bbox and candidates:
+        table_top = table_bbox[1]
+        table_left = table_bbox[0]
+        table_right = table_bbox[2]
+        preceding = [
+            section for section in candidates
+            if float(section.bbox[1]) <= table_top + 5.0
+        ]
+        overlapping = [
+            section for section in preceding
+            if float(section.bbox[2]) > table_left
+            and float(section.bbox[0]) < table_right
+        ]
+        pool = overlapping or preceding
+        if pool:
+            chosen = max(
+                pool,
+                key=lambda section: (
+                    float(section.bbox[1]),
+                    -abs(
+                        (
+                            float(section.bbox[0])
+                            + float(section.bbox[2])
+                        )
+                        / 2.0
+                        - (table_left + table_right) / 2.0
+                    ),
+                ),
+            )
+            return chosen.section_id
+    return _section_for_page(sections, page_no)
 
 
 def _extract_variants(tables: list[dict]) -> tuple[str | None, list[str]]:
@@ -260,7 +451,7 @@ def _apply_merged_cell_values(
         (
             index
             for index, name in enumerate(columns)
-            if name.strip().upper() == "UNIT"
+            if re.sub(r"[^A-Z]", "", name.upper()) in {"UNIT", "UNITS"}
         ),
         None,
     )
@@ -715,6 +906,11 @@ def _table_entries(
         for page in (pages or [])
         if str(page.get("page", "")).isdigit()
     }
+    page_heights = {
+        int(page["page"]): float(page.get("height") or 0.0)
+        for page in (pages or [])
+        if str(page.get("page", "")).isdigit()
+    }
 
     entries: list[TableEntry] = []
 
@@ -760,10 +956,11 @@ def _table_entries(
             ensure_ascii=False,
             sort_keys=True,
         )
-        section_id = (
-            _section_for_page(sections, page_numbers[0])
-            if page_numbers
-            else None
+        section_id = _section_for_table(
+            sections,
+            table,
+            raw_by_id.get(table_id),
+            page_heights,
         )
         entries.append(
             TableEntry(
@@ -792,11 +989,16 @@ def _extract_footnotes(pages: list[dict]) -> list[FootnoteEntry]:
             match = FOOTNOTE_RE.match(line)
             if not match:
                 continue
-            marker = f"({match.group(1)})"
+            number = (
+                match.group(1)
+                or match.group(3)
+                or match.group(5)
+            )
+            marker = f"({number})"
             text = line.strip()
             footnotes.append(
                 FootnoteEntry(
-                    footnote_id=f"fn-p{page_no}-{match.group(1)}",
+                    footnote_id=f"fn-p{page_no}-{number}",
                     marker=marker,
                     page=page_no,
                     text=text,
@@ -815,11 +1017,40 @@ def _assign_footnotes_to_tables(
     for footnote in footnotes:
         by_marker.setdefault(footnote.marker, []).append(footnote)
 
+    known_markers = set(by_marker)
     for table in tables:
         text = _table_text(table)
-        markers = {
-            f"({match.group(1)})"
+        marker_numbers = {
+            match.group(1)
             for match in re.finditer(r"\((\d+)\)", text)
+        }
+        marker_numbers |= {
+            match.group(1)
+            for match in re.finditer(
+                r"\bNote\s*(\d+)\b",
+                text,
+                flags=re.IGNORECASE,
+            )
+        }
+        parameter_columns = [
+            index
+            for index, column in enumerate(table.columns)
+            if any(
+                token in column.upper()
+                for token in ("PARAMETER", "SYMBOL", "DESCRIPTION")
+            )
+        ]
+        for row in table.rows:
+            for index in parameter_columns:
+                if index >= len(row):
+                    continue
+                match = re.search(r"\s+(\d{1,2})$", row[index])
+                if match:
+                    marker_numbers.add(match.group(1))
+        markers = {
+            f"({number})"
+            for number in marker_numbers
+            if f"({number})" in known_markers
         }
         table_page = min(table.page_numbers) if table.page_numbers else 0
 

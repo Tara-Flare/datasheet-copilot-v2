@@ -86,6 +86,7 @@ def _scope_predictions(
     predictions: list[PredictionRecord],
     stage: EvalStage,
     scope: EvaluationScope | None,
+    coverage: CoverageManager | None = None,
 ) -> tuple[list[PredictionRecord], list[dict[str, Any]]]:
     """Keep only predictions comparable with the annotated Gold scope.
 
@@ -141,6 +142,22 @@ def _scope_predictions(
         and scope.source_scope not in EXPLICIT_SCOPE_SENTINELS
         else None
     )
+    confirmed_absent_scopes = {
+        (
+            entry.document_id,
+            normalize_text(entry.parameter_identity),
+            entry.source_scope,
+        )
+        for entry in (coverage.dataset.coverage if coverage else [])
+        if entry.status == "confirmed_absent"
+    }
+
+    def is_confirmed_absent(record, record_scope: str) -> bool:
+        return (
+            record.document_id,
+            normalize_text(record.parameter_identity),
+            record_scope,
+        ) in confirmed_absent_scopes
 
     included: list[PredictionRecord] = []
     excluded: list[dict[str, Any]] = []
@@ -150,6 +167,12 @@ def _scope_predictions(
             normalize_text(record.parameter_identity),
         )
         record_scope = prediction_source_scope(record)
+        if is_confirmed_absent(record, record_scope):
+            # A confirmed-absent scope is an annotated evaluable scope.
+            # Predictions there are real false positives, even though there
+            # is no positive Gold record for the parameter.
+            included.append(record)
+            continue
         if key not in gold_keys:
             excluded.append({
                 "prediction_id": record.prediction_id,
@@ -270,6 +293,7 @@ def compute_metrics(
         predictions,
         stage,
         scope,
+        coverage,
     )
     formal_evaluable, coverage_details = _coverage_for_records(
         scoped_gold,

@@ -1,0 +1,176 @@
+{
+  "schema": "g6-acceptance-summary/v1",
+  "date": "2026-12-06",
+  "status": "candidates_generated_not_frozen_offline_only",
+  "g5_documents_role": "development_regression_set",
+  "constraints": {
+    "real_llm_called": false,
+    "gold_frozen": false,
+    "gold_auto_approved": false,
+    "historical_gold_modified": false,
+    "historical_scenes_modified": false,
+    "v1_touched": false,
+    "tag_created": false,
+    "git_committed": false
+  },
+  "gold_candidates": {
+    "schema": "g6-gold-candidates/v1",
+    "status": "candidate_not_frozen",
+    "documents": {
+      "doc_44919ee695b5d6ef": {
+        "sample": "doc_44919ee695b5d6ef",
+        "dataset_version": "mcp1700-sixparam-gold-g6-candidate-20261206",
+        "parent_dataset_version": "mcp1700-sixparam-gold-g5-20261206",
+        "records": 10,
+        "changed_records": 10,
+        "freeze_status": "not_frozen",
+        "candidate": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_candidates/test_microchip_mcp1700/gold_candidate.json",
+        "diff_csv": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_candidates/test_microchip_mcp1700/gold_candidate_diff.csv"
+      },
+      "doc_43b63129331150a2": {
+        "sample": "doc_43b63129331150a2",
+        "dataset_version": "spx3819-sixparam-gold-g6-candidate-20261206",
+        "parent_dataset_version": "spx3819-sixparam-gold-g5-20261206",
+        "records": 12,
+        "changed_records": 12,
+        "freeze_status": "not_frozen",
+        "candidate": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_candidates/test_maxlinear_spx3819/gold_candidate.json",
+        "diff_csv": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_candidates/test_maxlinear_spx3819/gold_candidate_diff.csv"
+      },
+      "doc_99b2370e84344870": {
+        "sample": "doc_99b2370e84344870",
+        "dataset_version": "tlv702-sixparam-gold-g6-candidate-20261206",
+        "parent_dataset_version": "tlv702-sixparam-gold-g5-20261206",
+        "records": 15,
+        "changed_records": 15,
+        "freeze_status": "not_frozen",
+        "candidate": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_candidates/test_ti_tlv702/gold_candidate.json",
+        "diff_csv": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_candidates/test_ti_tlv702/gold_candidate_diff.csv"
+      },
+      "tps7a02": {
+        "sample": "tps7a02",
+        "dataset_version": "tps7a02-sixparam-gold-g6-candidate-20261206",
+        "parent_dataset_version": "tps7a02-sixparam-gold-g4-candidate-20261205",
+        "records": 25,
+        "changed_records": 6,
+        "freeze_status": "not_frozen",
+        "candidate": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_candidates/test_tps7a02/gold_candidate.json",
+        "diff_csv": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_candidates/test_tps7a02/gold_candidate_diff.csv"
+      }
+    },
+    "total_changed_records": 43
+  },
+  "regression": {
+    "candidate_predictions": 46,
+    "transitions": {
+      "invalid->pending_review": 22,
+      "invalid->invalid": 6,
+      "invalid->validated": 6,
+      "pending_review->pending_review": 7,
+      "validated->validated": 5
+    },
+    "documents": {
+      "test:microchip_mcp1700": {
+        "g5_frozen_official": {
+          "tp": 0,
+          "fp": 13,
+          "fn": 10,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "formal_evaluable": true
+        },
+        "g6_candidate_official": {
+          "tp": 0,
+          "fp": 13,
+          "fn": 10,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "formal_evaluable": true
+        },
+        "revalidation_transitions": {
+          "invalid->pending_review": 10,
+          "invalid->invalid": 1,
+          "invalid->validated": 2
+        },
+        "out_of_scope": 0
+      },
+      "test:maxlinear_spx3819": {
+        "g5_frozen_official": {
+          "tp": 12,
+          "fp": 5,
+          "fn": 0,
+          "precision": 0.7059,
+          "recall": 1.0,
+          "f1": 0.8276,
+          "formal_evaluable": true
+        },
+        "g6_candidate_official": {
+          "tp": 0,
+          "fp": 17,
+          "fn": 12,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "formal_evaluable": true
+        },
+        "revalidation_transitions": {
+          "invalid->pending_review": 12,
+          "invalid->invalid": 5,
+          "pending_review->pending_review": 1,
+          "invalid->validated": 2
+        },
+        "out_of_scope": 3
+      },
+      "test:ti_tlv702": {
+        "g5_frozen_official": {
+          "tp": 0,
+          "fp": 13,
+          "fn": 15,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "formal_evaluable": true
+        },
+        "g6_candidate_official": {
+          "tp": 0,
+          "fp": 13,
+          "fn": 15,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "formal_evaluable": true
+        },
+        "revalidation_transitions": {
+          "validated->validated": 5,
+          "pending_review->pending_review": 6,
+          "invalid->validated": 2
+        },
+        "out_of_scope": 0
+      }
+    }
+  },
+  "tests": {
+    "full_v2_p0": "373 passed",
+    "no_private_fixtures": "245 passed / 128 skipped",
+    "g5_baseline": "364 passed",
+    "new_g6_tests": 9
+  },
+  "minimum_confirmation": [
+    "TLV702 Table 6 free-air common condition replaces junction-temperature/absolute-maximum condition.",
+    "SPX3819 Dropout common conditions, dot-marked full-temperature max ranges, and cross-page Note 2.",
+    "MCP1700 boldface values use TJ=-40..125C; non-bold values keep TA=25C; IL/ILOAD alias.",
+    "Condition scopes table/row/footnote/section; G4 TPS7A02 table-scope provenance without TJ expansion.",
+    "Evaluator counts predictions in confirmed_absent scopes as false positives.",
+    "Whether to accept the G6 candidates as the next Gold; this round does not freeze."
+  ],
+  "artifacts": {
+    "report": "docs/v2/evaluation/G6_IMPLEMENTATION_REPORT.md",
+    "candidates": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_candidates",
+    "regression": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_regression",
+    "combined_diff": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_candidates/gold_candidate_diff_all.csv",
+    "zip": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_acceptance.zip",
+    "zip_sha256_file": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g6_acceptance.zip.sha256"
+  }
+}

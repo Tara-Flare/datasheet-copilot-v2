@@ -26,13 +26,15 @@ Implemented and verified in this repository:
 - SQLite commit, CSV/JSON export
 - HITL review and cross-process recovery
 - Global model/tool/token/retry/runtime budget
-- V2 + P0 regression suite (364 tests)
+- V2 + P0 regression suite (377 tests)
 - E0–E6 live evaluation and offline replay (`docs/v2/evaluation/LIVE_LLM_EVALUATION.md`)
 - G3 TPS7A02 six-parameter development Gold (25 records, frozen SHA256)
 - G4 unified extraction specification (`docs/v2/evaluation/EXTRACTION_SPEC.md`)
 - Formal logical-row repair for Ground Current in DocumentIndex/EvidenceStore/Tools
 - G5 frozen held-out Gold for MCP1700 / SPX3819 / TLV702 (37 records)
 - G5 real six-parameter cross-device evaluation and failure diagnosis
+- G6 generic section/condition/evaluator fixes with G5 offline regression
+- G7 explicit-state, multi-value binding, Gold source-evidence and final offline regression fixes
 
 G3 development acceptance:
 
@@ -183,8 +185,8 @@ Full V2 + P0 regression with private fixtures:
 PYTHONPATH=backend python -m pytest backend/tests/v2 backend/tests/p0 -q
 ```
 
-Latest verified result: **364 passed**. Without private fixtures:
-**236 passed, 128 skipped**.
+Latest verified result: **377 passed**. Without private fixtures:
+**249 passed, 128 skipped**.
 
 Private fixtures are described in `FIXTURE_MANIFEST.json`. They are not
 committed. Use `V2_FIXTURE_ROOT` to point tests at an external fixture root.

@@ -15,7 +15,7 @@ from app.parsing.logical_rows import parse_ground_current_groups
 
 FOOTNOTE_MARKER_RE = re.compile(r"\((\d+)\)")
 VARIABLE_RE = re.compile(
-    r"\b(VIN|VOUT|IOUT|ILOAD|TJ|TA|VEN|CIN|COUT|VDO|VUVLO)\b",
+    r"\b(VIN|VOUT|IOUT|ILOAD|IL|TJ|TA|VEN|CIN|COUT|CL|VDO|VUVLO)\b",
     re.IGNORECASE,
 )
 ASSIGNMENT_RE = re.compile(
@@ -34,7 +34,23 @@ NON_CONDITION_NOTES = (
 
 
 def extract_footnote_markers(text: str | None) -> set[str]:
-    return set(FOOTNOTE_MARKER_RE.findall(str(text or "")))
+    raw = str(text or "")
+    markers = set(FOOTNOTE_MARKER_RE.findall(raw))
+    markers |= {
+        match.group(1)
+        for match in re.finditer(
+            r"\bNote\s*(\d+)\b",
+            raw,
+            flags=re.IGNORECASE,
+        )
+    }
+    # Datasheets commonly put a superscript footnote number after the
+    # parameter name, e.g. "Dropout Voltage (VIN-VOUT) 2 | ...".
+    parameter = raw.split("|", 1)[0]
+    match = re.search(r"\s+(\d{1,2})\s*$", parameter)
+    if match:
+        markers.add(match.group(1))
+    return markers
 
 
 def applicable_footnotes(
@@ -79,11 +95,19 @@ def split_condition_text(text: str | None) -> list[str]:
     return parts
 
 
+CONDITION_VARIABLE_ALIASES = {
+    "IL": "ILOAD",
+    "EN": "VEN",
+    "VENABLE": "VEN",
+}
+
+
 def condition_variable(clause: str) -> str | None:
     match = VARIABLE_RE.search(str(clause or ""))
     if match is None:
         return None
-    return match.group(1).upper()
+    variable = match.group(1).upper()
+    return CONDITION_VARIABLE_ALIASES.get(variable, variable)
 
 
 def parse_table_defaults(lines: list[str]) -> dict[str, Any]:
@@ -111,6 +135,7 @@ def parse_table_defaults(lines: list[str]) -> dict[str, Any]:
                     (
                         "unless otherwise specified" in lowered
                         or "unless otherwise noted" in lowered
+                        or "unless otherwise indicated" in lowered
                     )
                     and ("all limits" in lowered or "=" in lowered)
                 )
@@ -130,7 +155,25 @@ def parse_table_defaults(lines: list[str]) -> dict[str, Any]:
         if line.strip().upper().startswith("PARAMETER"):
             break
         collected.append(line.strip())
-    text = " ".join(collected)
+    raw_text = " ".join(collected)
+    notes: list[str] = []
+    if "boldface" in raw_text.casefold():
+        boldface = re.search(
+            r"Boldface[^.]*\.",
+            raw_text,
+            flags=re.IGNORECASE,
+        )
+        if boldface:
+            notes.append(boldface.group(0).strip(" ."))
+    if "full operating junction temperature" in raw_text.casefold():
+        full_temp = re.search(
+            r"Specifications with standard type.*?\.",
+            raw_text,
+            flags=re.IGNORECASE,
+        )
+        if full_temp:
+            notes.append(full_temp.group(0).strip(" ."))
+    text = raw_text
     text = re.sub(
         r"^(?:Specified at|At)\s+",
         "",
@@ -145,6 +188,12 @@ def parse_table_defaults(lines: list[str]) -> dict[str, Any]:
     )
     text = re.sub(
         r"^.*?unless otherwise specified,?\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"^.*?unless otherwise indicated,?\s*",
         "",
         text,
         flags=re.IGNORECASE,
@@ -170,7 +219,6 @@ def parse_table_defaults(lines: list[str]) -> dict[str, Any]:
     text = re.sub(r"\s+and\s+", ", ", text)
     clauses = split_condition_text(text)
     conditions: list[str] = []
-    notes: list[str] = []
     for clause in clauses:
         pieces = re.split(
             r"\(unless otherwise noted\)|Typical values",
@@ -213,6 +261,7 @@ def footnote_condition_clauses(footnote_text: str | None) -> list[str]:
             "VEN",
             "CIN",
             "COUT",
+            "CL",
         }:
             clauses.append(f"{variable} = {value}")
     if "ramping vin down" in text.casefold():

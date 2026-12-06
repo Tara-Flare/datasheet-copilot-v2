@@ -27,6 +27,7 @@ from app.evaluation.normalization import (
 )
 from app.evaluation.report import write_gold_artifacts
 from app.evaluation.schemas import (
+    ConditionClause,
     CoverageEntry,
     EvidenceBundle,
     EvidenceSpec,
@@ -420,6 +421,56 @@ def _read_coverage(path: str | Path | None) -> list[dict[str, Any]]:
     return rows
 
 
+def _scoped_condition_clauses(
+    clauses: list[ConditionClause],
+    *,
+    row: dict[str, Any],
+) -> list[ConditionClause]:
+    """Attach the real source scope to each imported condition clause."""
+
+    sources = _json_value(row.get("condition_sources")) or {}
+    if not isinstance(sources, dict):
+        sources = {}
+    normalized_sources = {
+        normalize_condition_text(key): str(value)
+        for key, value in sources.items()
+    }
+    table_text = normalize_condition_text(
+        row.get("table_default_conditions") or ""
+    )
+    row_text = normalize_condition_text(row.get("row_conditions") or "")
+    footnote_text = normalize_condition_text(
+        row.get("footnote_conditions") or ""
+    )
+    result = []
+    for clause in clauses:
+        raw = normalize_condition_text(clause.raw_text)
+        source = None
+        if raw and raw in row_text:
+            source = "row"
+        elif raw and raw in footnote_text:
+            source = "footnote"
+        elif raw and raw in table_text:
+            source = "table"
+        if source is None:
+            source = normalized_sources.get(raw)
+        if source is None:
+            variable = str(clause.variable or "").upper()
+            source = normalized_sources.get(variable.lower())
+        if source is None and raw and raw in footnote_text:
+            source = "footnote"
+        if source is None and re.search(
+            r"\bnote\s*\d+\b|\bnotes?\b",
+            raw,
+        ):
+            source = "footnote"
+        normalized_scope = str(source or "row").strip().lower()
+        if normalized_scope not in {"row", "table", "section", "footnote"}:
+            normalized_scope = "row"
+        result.append(clause.model_copy(update={"scope": normalized_scope}))
+    return result
+
+
 def import_review_rows(
     review_csv: str | Path,
     package_json: str | Path,
@@ -494,6 +545,16 @@ def import_review_rows(
             f"table:{table_id}" if table_id not in (None, "") else "document"
         )
         gold_id = f"{document_id}:{row_id}:{value_type}"
+        auxiliary = _auxiliary_evidence(
+            row.get("auxiliary_evidence_json")
+        )
+        condition_clauses = _scoped_condition_clauses(
+            to_condition_clauses(
+                conditions_raw,
+                source_evidence_id=evidence_id,
+            ),
+            row=row,
+        )
         records.append(
             GoldRecord(
                 gold_id=gold_id,
@@ -519,10 +580,7 @@ def import_review_rows(
                     canonical=canonical_unit(unit_raw),
                     dimension=unit_dimension(unit_raw),
                 ),
-                conditions=to_condition_clauses(
-                    conditions_raw,
-                    source_evidence_id=evidence_id,
-                ),
+                conditions=condition_clauses,
                 evidence=EvidenceBundle(
                     primary=EvidenceSpec(
                         kind="table_row",
@@ -546,9 +604,7 @@ def import_review_rows(
                         text=str(row.get("raw_row_text") or ""),
                         source_hash=source_hash or None,
                     ),
-                    auxiliary=_auxiliary_evidence(
-                        row.get("auxiliary_evidence_json")
-                    ),
+                    auxiliary=auxiliary,
                 ),
                 review=ReviewSpec(
                     status="confirmed",

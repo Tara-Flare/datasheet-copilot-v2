@@ -413,14 +413,9 @@ def _condition_has_no_load(text: str) -> bool:
 
 
 def _condition_has_disabled(text: str) -> bool:
-    if any(
-        token in text
-        for token in ("shutdown", "standby", "disabled")
-    ):
-        return True
     return any(
         token in text
-        for token in ("ven=0", "en=0")
+        for token in ("shutdown", "standby", "disabled")
     )
 
 
@@ -429,7 +424,7 @@ def _condition_has_enabled(text: str) -> bool:
 
     if _condition_has_disabled(text):
         return False
-    return any(
+    if any(
         token in text
         for token in (
             "enabled",
@@ -442,7 +437,9 @@ def _condition_has_enabled(text: str) -> bool:
             "ven=on",
             "en=on",
         )
-    )
+    ):
+        return True
+    return False
 
 
 class SkillNotFoundError(KeyError):

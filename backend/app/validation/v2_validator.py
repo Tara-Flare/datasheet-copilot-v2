@@ -58,11 +58,34 @@ def normalize_comparison(value: Any) -> str:
         ("−", "-"),
         ("µ", "u"),
         ("μ", "u"),
+        ("×", "x"),
         ("|", ";"),
         ("；", ";"),
     ):
         text = text.replace(source, target)
     return re.sub(r"\s+", "", text)
+
+
+CONDITION_VARIABLE_ALIASES = {
+    "IL": "ILOAD",
+    "ILOAD": "ILOAD",
+    "EN": "VEN",
+    "VENABLE": "VEN",
+    "VEN": "VEN",
+}
+
+
+def canonical_condition_text(value: Any) -> str:
+    text = normalize_comparison(value)
+    text = text.replace("(", "").replace(")", "")
+    text = re.sub(r"^(?:for|at)", "", text)
+    for alias, canonical in CONDITION_VARIABLE_ALIASES.items():
+        text = re.sub(
+            rf"(?<![a-z0-9]){alias.lower()}(?![a-z0-9])",
+            canonical.lower(),
+            text,
+        )
+    return text
 
 
 def condition_clauses(value: Any) -> list[str]:
@@ -72,7 +95,7 @@ def condition_clauses(value: Any) -> list[str]:
     if not text:
         return []
     return [
-        clause
+        canonical_condition_text(clause)
         for clause in re.split(r"[;,]", text)
         if clause
     ]
@@ -222,7 +245,8 @@ def _atom_variable(atom: str) -> str | None:
     match = CONDITION_ATOM_RE.match(atom)
     if match is None:
         return None
-    return match.group(1).strip().upper()
+    variable = match.group(1).strip().upper()
+    return CONDITION_VARIABLE_ALIASES.get(variable, variable)
 
 
 def _container_condition_text(section) -> str | None:
@@ -234,12 +258,6 @@ def _container_condition_text(section) -> str | None:
     ):
         lines = lines[1:]
     text = " ".join(lines)
-    text = re.split(
-        r"Typical values?\b",
-        text,
-        maxsplit=1,
-        flags=re.IGNORECASE,
-    )[0]
     return text.strip() or None
 
 
@@ -372,6 +390,142 @@ def _source_text(evidence: EvidenceRef) -> str:
     )
 
 
+def _condition_number(value: str, unit: str | None) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if str(unit or "").strip().casefold() == "mv":
+        number /= 1000.0
+    return number
+
+
+def _document_condition_state(
+    document_index,
+    evidence: EvidenceRef,
+) -> str | None:
+    """Resolve enabled/disabled only from explicit document evidence."""
+
+    if document_index is None:
+        return None
+    table = (
+        document_index.get_table(evidence.table_id)
+        if evidence.table_id is not None
+        else None
+    )
+    section = (
+        document_index.get_section(table.section_id)
+        if table is not None and table.section_id
+        else None
+    )
+    row_text = str(evidence.test_conditions or "")
+    has_local_state = bool(re.search(r"\b(?:VEN|ENABLE|EN|VENABLE)\b", row_text, re.I))
+    preamble = _container_condition_text(section) if section is not None else None
+    condition_text = (
+        row_text
+        if has_local_state
+        else f"{row_text} {preamble or ''}".strip()
+    )
+    atoms = [
+        atom
+        for part in re.split(
+            r"\s+(?=(?:At|For)\s+)",
+            condition_text,
+        )
+        for atom in _condition_atoms(part)
+    ]
+    state_atoms = [
+        atom for atom in atoms
+        if _atom_variable(atom) in {"VEN", "ENABLE", "EN", "VENABLE"}
+    ]
+    if not state_atoms:
+        return None
+
+    enabled_values: set[float] = set()
+    disabled_values: set[float] = set()
+    for candidate_table in document_index.tables:
+        for row in candidate_table.rows:
+            text = " ".join(cell for cell in row if cell)
+            if not re.search(r"\benable", text, re.I):
+                continue
+            numbers = {
+                number
+                for token in re.findall(r"\d+(?:\.\d+)?", text)
+                if (number := _condition_number(token, None)) is not None
+            }
+            if re.search(r"\b(?:enabled|high)\b", text, re.I):
+                enabled_values.update(numbers)
+            if re.search(r"\b(?:disabled|shutdown|low)\b", text, re.I):
+                disabled_values.update(numbers)
+
+    all_text = " ".join(
+        f"{item.title} {item.text}"
+        for item in document_index.sections
+    )
+    logic_high_enable = bool(re.search(
+        r"logic\s+high[^.]*enable|enable[^.]*logic\s+high",
+        all_text,
+        re.I,
+    ))
+    logic_low_shutdown = bool(re.search(
+        r"logic\s+low[^.]*(?:shutdown|disable)|"
+        r"(?:shutdown|disable)[^.]*logic\s+low",
+        all_text,
+        re.I,
+    ))
+
+    for atom in state_atoms:
+        match = CONDITION_ATOM_RE.match(atom)
+        if match is None:
+            continue
+        operator = {
+            "≤": "<=", "≥": ">=", "–": "-", "−": "-",
+        }.get(match.group(2), match.group(2))
+        symbolic = match.group(3).strip().casefold()
+        if "vin" in symbolic or symbolic in {
+            "1", "high", "on", "enabled",
+        }:
+            return "enabled"
+        if symbolic in {"0", "low", "off", "disabled"} or re.match(
+            r"^0(?:\.0+)?\s*(?:v|mv)?$",
+            symbolic,
+        ):
+            return "disabled"
+        value = _condition_number(match.group(3), None)
+        if value is None:
+            numbers = re.findall(r"[+-]?\d+(?:\.\d+)?", match.group(3))
+            value = _condition_number(numbers[0], None) if numbers else None
+        if value is None:
+            continue
+        if operator in {"=", ">=", ">"}:
+            if (
+                value in enabled_values
+                or (logic_high_enable and operator in {">=", ">"})
+            ):
+                return "enabled"
+        if operator in {"=", "<=", "<"}:
+            if value in disabled_values or (
+                logic_low_shutdown and operator in {"<=", "<"}
+            ):
+                return "disabled"
+    return None
+
+
+def _document_has_enable_pin(document_index) -> bool:
+    if document_index is None:
+        return False
+    for table in document_index.tables:
+        for row in table.rows:
+            text = " ".join(cell for cell in row if cell)
+            if re.search(r"\b(?:ENABLE|VENABLE|VEN)\b", text, re.I):
+                return True
+            if re.search(r"(?<![A-Za-z])EN(?![A-Za-z])", text):
+                return True
+            if re.search(r"\bEnable\b", text, re.I):
+                return True
+    return False
+
+
 def footnote_markers_for_evidence(evidence: EvidenceRef) -> set[str]:
     """Return markers actually present on one row/fragment."""
 
@@ -381,7 +535,23 @@ def footnote_markers_for_evidence(evidence: EvidenceRef) -> set[str]:
         evidence.test_conditions or "",
         _source_text(evidence),
     ))
-    return set(re.findall(r"\((\d+)\)", text))
+    markers = set(re.findall(r"\((\d+)\)", text))
+    markers |= {
+        match.group(1)
+        for match in re.finditer(
+            r"\bNote\s*(\d+)\b",
+            text,
+            flags=re.IGNORECASE,
+        )
+    }
+    parameter = str(evidence.parameter_name or "")
+    match = re.search(r"\s+(\d{1,2})\s*$", parameter)
+    if match:
+        markers.add(match.group(1))
+    match = re.match(r"\s*(\d{1,2})\s*:", str(evidence.text or ""))
+    if match:
+        markers.add(match.group(1))
+    return markers
 
 
 def footnote_applies(
@@ -393,7 +563,16 @@ def footnote_applies(
     markers = footnote_markers_for_evidence(evidence)
     if not markers:
         return False
-    ref_markers = set(re.findall(r"\((\d+)\)", ref.text or ""))
+    ref_text = str(ref.text or "")
+    ref_markers = set(re.findall(r"\((\d+)\)", ref_text))
+    ref_markers |= {
+        match.group(1)
+        for match in re.finditer(
+            r"\bNote\s*(\d+)\b",
+            ref_text,
+            flags=re.IGNORECASE,
+        )
+    }
     return bool(markers & ref_markers)
 
 
@@ -936,6 +1115,38 @@ class V2Validator:
                     "error",
                 )
 
+        state_text = _document_condition_state(
+            self.document_index,
+            evidence,
+        )
+        has_enable_pin = _document_has_enable_pin(
+            self.document_index
+        )
+        if (
+            candidate.parameter_name == "quiescent_current"
+            and has_enable_pin
+            and state_text != "enabled"
+        ):
+            _append_issue(
+                issues,
+                "PARAMETER_ROW_STATE_MISMATCH",
+                "Quiescent current requires explicit enabled-state "
+                "evidence; the source row is disabled or state is unclear",
+                "error",
+            )
+        if (
+            candidate.parameter_name == "shutdown_current"
+            and has_enable_pin
+            and state_text != "disabled"
+        ):
+            _append_issue(
+                issues,
+                "PARAMETER_ROW_STATE_MISMATCH",
+                "Shutdown current requires explicit disabled-state "
+                "evidence",
+                "error",
+            )
+
         requested = _tokens(candidate.parameter_name)
         row_parameter = _tokens(
             re.sub(r"\(\d+\)", " ", evidence.parameter_name or "")
@@ -951,7 +1162,9 @@ class V2Validator:
             row_identity = self.skill.resolve_row_identity(
                 evidence.parameter_name or "",
                 evidence.test_conditions,
-                context=section_text,
+                context=(
+                    f"{section_text} {state_text or ''}".strip()
+                ),
             )
             accepted = (
                 row_identity.status in {"canonical", "alias"}
@@ -991,6 +1204,104 @@ class V2Validator:
         evidence: EvidenceRef,
     ) -> tuple[dict[str, str], set[str]]:
         return available_value_fields(evidence)
+
+    def _paired_source_condition(
+        self,
+        candidate: ParameterCandidate,
+        evidence: EvidenceRef,
+        source_text: str | None = None,
+        value=None,
+    ) -> str | None:
+        text = source_text
+        if text is None:
+            available, _ = self._available_value_types(evidence)
+            text = available.get(candidate.value_type or "")
+        if text is None:
+            return None
+        numbers = [
+            number
+            for token in NUMERIC_TOKEN_RE.findall(str(text))
+            if (number := parse_number(token)) is not None
+        ]
+        if len(numbers) < 2:
+            return None
+        binding_parts: list[str] = []
+        for part in re.split(r"[;,]", str(evidence.test_conditions or "")):
+            binding_parts.extend(
+                item.strip()
+                for item in re.split(r"\s+(?=For\s+)", part)
+                if item.strip()
+            )
+        atoms = [
+            atom
+            for part in binding_parts
+            for atom in _condition_atoms(part)
+        ]
+        if len(atoms) != len(numbers):
+            return None
+        if value is None:
+            value = parse_number(
+                str(candidate.raw_value or "").strip()
+            )
+        if value is None:
+            return None
+        for index, number in enumerate(numbers):
+            if number == value:
+                return atoms[index]
+        return None
+
+    def _check_multi_value_binding(
+        self,
+        candidate: ParameterCandidate,
+        evidence: EvidenceRef,
+        source_text: str,
+        value,
+        issues: list[ValidationIssue],
+    ) -> None:
+        numbers = [
+            number
+            for token in NUMERIC_TOKEN_RE.findall(source_text)
+            if (number := parse_number(token)) is not None
+        ]
+        if len(numbers) < 2:
+            return
+        binding_parts: list[str] = []
+        for part in re.split(r"[;,]", str(evidence.test_conditions or "")):
+            binding_parts.extend(
+                item.strip()
+                for item in re.split(r"\s+(?=For\s+)", part)
+                if item.strip()
+            )
+        atoms = [
+            atom
+            for part in binding_parts
+            for atom in _condition_atoms(part)
+        ]
+        if len(atoms) != len(numbers):
+            return
+        value_index = None
+        for index, number in enumerate(numbers):
+            if number == value:
+                value_index = index
+                break
+        if value_index is None:
+            return
+        candidate_conditions = canonical_condition_text(
+            candidate.test_conditions or ""
+        )
+        matching = [
+            index
+            for index, atom in enumerate(atoms)
+            if canonical_condition_text(atom) in candidate_conditions
+        ]
+        if len(matching) == 1 and matching[0] != value_index:
+            _append_issue(
+                issues,
+                "VALUE_CONDITION_MISMATCH",
+                "Multi-value source cell value does not match the paired "
+                "condition at the same position",
+                "error",
+            )
 
     def _check_value(
         self,
@@ -1086,11 +1397,30 @@ class V2Validator:
 
         source_value = parse_number(source_text)
         if source_value is None:
-            _append_issue(
-                issues,
-                "SOURCE_VALUE_NOT_SINGLE",
-                "Source value for value_type is not a single number",
-            )
+            # Multi-value cells are common in merged datasheet rows, e.g.
+            # "250 200" with one condition per value. Accept a candidate when
+            # its value is one of the numbers in the cited field; conditions
+            # still have to match the source row / footnote.
+            source_values = {
+                number
+                for token in NUMERIC_TOKEN_RE.findall(source_text)
+                if (number := parse_number(token)) is not None
+            }
+            if value not in source_values:
+                _append_issue(
+                    issues,
+                    "VALUE_NOT_IN_EVIDENCE",
+                    "raw_value does not match any number in the cited field",
+                    "error",
+                )
+            else:
+                self._check_multi_value_binding(
+                    candidate,
+                    evidence,
+                    source_text,
+                    value,
+                    issues,
+                )
             return value_type
 
         if value != source_value:
@@ -1220,16 +1550,22 @@ class V2Validator:
         candidate_clauses = set(
             condition_clauses(candidate.test_conditions)
         )
+        paired_source = self._paired_source_condition(
+            candidate,
+            evidence,
+        )
         required_text = (
-            context.row_conditions
+            paired_source
+            or context.row_conditions
             or context.table_conditions
             or context.section_conditions
         )
         required_clauses = set(condition_clauses(required_text))
 
-        allowed_text = normalize_comparison(" ".join(
+        allowed_text = canonical_condition_text(" ".join(
             value
             for value in (
+                evidence.parameter_name,
                 context.row_conditions,
                 context.table_conditions,
                 context.section_conditions,
@@ -1383,12 +1719,11 @@ class V2Validator:
             if ref.kind == "footnote"
         ]
         for marker in sorted({f"({number})" for number in markers}):
+            marker_number = marker.strip("()")
             matching = [
                 ref
                 for ref in footnotes
-                if normalize_comparison(ref.text).startswith(
-                    normalize_comparison(marker)
-                )
+                if marker_number in footnote_markers_for_evidence(ref)
             ]
             if not matching:
                 _append_issue(

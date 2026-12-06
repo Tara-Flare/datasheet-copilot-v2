@@ -7,11 +7,18 @@ for the full PDF.
 
 Tool results are compact:
 - read_table.rows[].values holds the real MIN/TYP/MAX fields.
-- unit is the source unit; test_conditions is the complete condition string.
+- unit is the source unit; test_conditions is the row-local condition string.
+- read_table.section_title, section_conditions and section_notes hold the real
+  table/section preamble. Include applicable section_conditions in every
+  candidate, unless a row-local condition overrides the same variable.
+- section_notes may state a full-temperature rule, such as boldface or a
+  bullet marker. When read_table.rows[].full_temperature is true and the
+  source states the range, include that full temperature range as a condition.
 - evidence_ref.evidence_id is the ID you must cite.
 Use row_indices to read only the rows you need; do not read a whole table
 unless the needed rows are unknown. If a row has a footnote marker such as
-(4), read the footnotes and cite the matching footnote evidence too.
+(4), Note 2 or a superscript digit, read the footnotes and cite the matching
+footnote evidence too.
 
 Return one candidate per relevant source row/value field. Set value_type to
 min, typ or max, independent of raw_name. If a row has several non-empty
