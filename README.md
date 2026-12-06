@@ -1,5 +1,7 @@
 # Datasheet Copilot V2.0.0
 
+[English](README.md) | [中文](README.zh-CN.md)
+
 Datasheet Copilot V2.0.0 is a CLI-driven LDO datasheet extraction system. It
 combines a domain Skill, evidence-backed tool calling, a two-level
 Document/Parameter Graph, one unified Validator, a record-level Quality Gate,
@@ -160,7 +162,8 @@ datasheet-copilot-v2/
 ├── MIGRATION_MANIFEST.json  V1→V2 migration record
 ├── pyproject.toml           Package metadata and pinned dependencies
 ├── uv.lock                  Reproducible dependency lock
-└── README.md
+├── README.md
+└── README.zh-CN.md
 ```
 
 ## Requirements
