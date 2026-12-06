@@ -155,7 +155,7 @@ def test_cli_full_run_status_and_outputs(cli_cache_dir, tmp_path):
 
 
 @pytest.mark.requires_data
-def test_cli_review_flow(cli_cache_dir, tmp_path):
+def test_cli_conditionless_candidate_is_auto_completed(cli_cache_dir, tmp_path):
     script = _write_script(
         tmp_path / "review.json",
         _valid_events(test_conditions=None),
@@ -176,25 +176,17 @@ def test_cli_review_flow(cli_cache_dir, tmp_path):
         "--max-repair-rounds", "0",
         "--json",
     )
-    assert run.returncode == 3, run.stdout + run.stderr
-    waiting = _payload(run)
-    assert waiting["status"] == "awaiting_review"
-    assert waiting["review_required"] is True
-    assert len(waiting["review_batch"]) == 1
-
-    reviewed = _run_cli(
-        "review",
-        "--run-id", "cli-review",
-        "--state-dir", str(state),
-        "--action", "correct",
-        "--conditions", CONDITIONS,
-        "--json",
-    )
-    assert reviewed.returncode == 0, reviewed.stdout + reviewed.stderr
-    payload = _payload(reviewed)
+    # A condition-less draft is completed deterministically from the cited
+    # row, table and footnote evidence, so no human review is required.
+    assert run.returncode == 0, run.stdout + run.stderr
+    payload = _payload(run)
     assert payload["status"] == "succeeded"
+    assert payload["review_required"] is False
+    assert payload["review_batch"] == []
     assert payload["commit"]["committed_count"] == 1
     assert payload["export"]["status"] == "exported"
+    assert payload["parameters"][0]["validated"] == 1
+    assert payload["parameters"][0]["pending_review"] == 0
 
     status = _run_cli(
         "status",
@@ -204,7 +196,7 @@ def test_cli_review_flow(cli_cache_dir, tmp_path):
     )
     assert status.returncode == 0, status.stderr
     persisted = _payload(status)
-    assert persisted["review_state"] == "settled"
+    assert persisted["review_state"] == "none"
     assert persisted["review_batch"] == []
 
 

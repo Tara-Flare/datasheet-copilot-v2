@@ -12,6 +12,11 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
+from app.evaluation.evidence_rules import (
+    parse_table_defaults,
+    resolve_conditions,
+    split_condition_text,
+)
 from app.parsing.evidence_store import EvidenceStoreError
 from app.parsing.normalization import (
     normalize_header,
@@ -77,6 +82,7 @@ CONDITION_VARIABLE_ALIASES = {
 
 def canonical_condition_text(value: Any) -> str:
     text = normalize_comparison(value)
+    text = re.sub(r"\(\s*note\s*\d+\s*\)", "", text)
     text = text.replace("(", "").replace(")", "")
     text = re.sub(r"^(?:for|at)", "", text)
     for alias, canonical in CONDITION_VARIABLE_ALIASES.items():
@@ -85,7 +91,7 @@ def canonical_condition_text(value: Any) -> str:
             canonical.lower(),
             text,
         )
-    return text
+    return text.strip(" .")
 
 
 def condition_clauses(value: Any) -> list[str]:
@@ -187,6 +193,12 @@ CONDITION_ATOM_RE = re.compile(
     r"([A-Za-z][A-Za-z0-9_()/]*)\s*"
     r"(<=|>=|≤|≥|=|<|>)\s*([^,;]+)"
 )
+CONDITION_RANGE_RE = re.compile(
+    r"([0-9][0-9.]*\s*[A-Za-zµμ%°]+)\s*"
+    r"(<=|>=|≤|≥)\s*"
+    r"([A-Za-z][A-Za-z0-9_()/]*)\s*"
+    r"(<=|>=|≤|≥)\s*([^,;|]+)"
+)
 FOOTNOTE_CONDITION_VARS = {
     "IOUT",
     "IIN",
@@ -221,6 +233,10 @@ def _clean_condition_value(value: str) -> str:
     return text.strip(" .")
 
 
+def _clean_atom(atom: str) -> str:
+    return re.sub(r"\s*\(\s*\)\s*$", "", atom).strip(" .")
+
+
 def _condition_atoms(
     text: str,
     *,
@@ -228,14 +244,37 @@ def _condition_atoms(
 ) -> list[str]:
     atoms: list[str] = []
     for line in str(text or "").splitlines():
+        ranges: list[tuple[int, int, str]] = []
+        for match in CONDITION_RANGE_RE.finditer(line):
+            lower, variable, upper = (
+                match.group(1).strip(),
+                match.group(3).strip(),
+                match.group(5).strip(),
+            )
+            if variables is not None and variable.upper() not in variables:
+                continue
+            atom = _clean_atom(
+                f"{lower} {match.group(2).strip()} {variable} "
+                f"{match.group(4).strip()} {upper}"
+            )
+            ranges.append((match.start(), match.end(), atom))
+            if atom not in atoms:
+                atoms.append(atom)
         for match in CONDITION_ATOM_RE.finditer(line):
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end, _ in ranges
+            ):
+                continue
             variable = match.group(1).strip()
             if variables is not None and variable.upper() not in variables:
                 continue
             value = _clean_condition_value(match.group(3))
             if not value:
                 continue
-            atom = f"{variable} {match.group(2).strip()} {value}"
+            atom = _clean_atom(
+                f"{variable} {match.group(2).strip()} {value}"
+            )
             if atom not in atoms:
                 atoms.append(atom)
     return atoms
@@ -249,12 +288,23 @@ def _atom_variable(atom: str) -> str | None:
     return CONDITION_VARIABLE_ALIASES.get(variable, variable)
 
 
+SECTION_NUMBER_RE = re.compile(r"^\s*\d+(?:\.\d+)*\.?\s*")
+
+
 def _container_condition_text(section) -> str | None:
     header = _section_header_text(getattr(section, "text", ""))
     lines = [line.strip() for line in header.splitlines() if line.strip()]
     title = str(getattr(section, "title", "") or "").strip()
-    if lines and normalize_comparison(lines[0]) == normalize_comparison(
-        title
+    while lines and re.fullmatch(r"\d+(?:\.\d+)*\.?", lines[0]):
+        lines = lines[1:]
+    title_text = SECTION_NUMBER_RE.sub("", title)
+    while (
+        lines
+        and title_text
+        and normalize_comparison(
+            SECTION_NUMBER_RE.sub("", lines[0])
+        )
+        == normalize_comparison(title_text)
     ):
         lines = lines[1:]
     text = " ".join(lines)
@@ -501,11 +551,22 @@ def _document_condition_state(
             if (
                 value in enabled_values
                 or (logic_high_enable and operator in {">=", ">"})
+                or (
+                    operator == "="
+                    and enabled_values
+                    and value >= min(enabled_values)
+                )
             ):
                 return "enabled"
         if operator in {"=", "<=", "<"}:
-            if value in disabled_values or (
-                logic_low_shutdown and operator in {"<=", "<"}
+            if (
+                value in disabled_values
+                or (logic_low_shutdown and operator in {"<=", "<"})
+                or (
+                    operator == "="
+                    and disabled_values
+                    and value <= max(disabled_values)
+                )
             ):
                 return "disabled"
     return None
@@ -524,6 +585,80 @@ def _document_has_enable_pin(document_index) -> bool:
             if re.search(r"\bEnable\b", text, re.I):
                 return True
     return False
+
+
+def _is_measurement_definition(text: str) -> bool:
+    lowered = str(text or "").casefold()
+    return (
+        ("95%" in lowered or "0.95" in lowered)
+        and "vout" in lowered
+    )
+
+
+def _is_generic_scope_condition(text: str) -> bool:
+    lowered = str(text or "").strip().casefold()
+    return (
+        lowered.startswith("over operating")
+        and not re.search(r"[=<>≤≥]", lowered)
+    )
+
+
+def _footnote_condition_clause(text: str, marker: str | None) -> str | None:
+    clean = re.sub(
+        r"^\s*(?:Note\s*)?\(?\d+\)?\s*:?\s*",
+        "",
+        str(text or ""),
+        flags=re.IGNORECASE,
+    ).strip()
+    if not clean:
+        return None
+    if _is_measurement_definition(clean):
+        atoms = [
+            atom
+            for atom in _condition_atoms(clean)
+            if not _is_measurement_definition(atom)
+        ]
+        return "; ".join(atoms) if atoms else None
+    match = re.search(
+        r"not applicable to output voltage\s*([0-9.]+)\s*V\s*or less",
+        clean,
+        flags=re.IGNORECASE,
+    )
+    if match:
+        return f"VOUT > {match.group(1)} V (Note {marker})"
+    atoms = _condition_atoms(clean)
+    comparisons = re.findall(r"[≤≥=<>]", clean)
+    if len(atoms) == 1 and len(comparisons) <= 1:
+        if "measured" in clean.casefold():
+            return clean.rstrip(".")
+        return atoms[0]
+    return f"Note {marker}" if marker else None
+
+
+def _table_boldface_temperature_policy(section_text: str | None) -> bool:
+    lowered = str(section_text or "").casefold()
+    return (
+        "boldface" in lowered
+        and "junction temperature" in lowered
+        and ("-40" in lowered or "–40" in lowered)
+        and "125" in lowered
+    )
+
+
+def _document_temperature_range(document_index) -> str | None:
+    if document_index is None:
+        return None
+    for table in document_index.tables:
+        for row in table.rows:
+            text = " ".join(cell for cell in row if cell)
+            lowered = text.casefold()
+            if (
+                "junction temperature" in lowered
+                and re.search(r"[-–]\s*40", text)
+                and "125" in text
+            ):
+                return "TJ = -40°C to +125°C"
+    return None
 
 
 def footnote_markers_for_evidence(evidence: EvidenceRef) -> set[str]:
@@ -1548,6 +1683,202 @@ class V2Validator:
     # Conditions
     # ------------------------------------------------------------------
 
+    def assemble_conditions(
+        self,
+        evidence_refs: list[EvidenceRef],
+        value_type: str | None,
+        raw_value: str | None = None,
+    ) -> str | None:
+        """Assemble source-backed test conditions without LLM free-form text."""
+
+        primary = next(
+            (
+                ref for ref in evidence_refs
+                if getattr(ref, "kind", None) == "table_row"
+            ),
+            None,
+        )
+        if primary is None:
+            return None
+        table = (
+            self.document_index.get_table(primary.table_id)
+            if primary.table_id is not None
+            else None
+        )
+        section = (
+            self.document_index.get_section(table.section_id)
+            if table is not None and table.section_id
+            else None
+        )
+        defaults = (
+            parse_table_defaults(section.text.splitlines()).get(
+                "conditions", []
+            )
+            if section is not None
+            else []
+        )
+        row_text = primary.test_conditions or ""
+        if raw_value and value_type:
+            available, _ = available_value_fields(primary)
+            source_text = available.get(
+                normalize_value_type(value_type) or value_type,
+                "",
+            )
+            numbers = [
+                number
+                for token in NUMERIC_TOKEN_RE.findall(source_text)
+                if (number := parse_number(token)) is not None
+            ]
+            target = parse_number(str(raw_value))
+            if len(numbers) > 1 and target is not None and target in numbers:
+                parts = [
+                    part.strip()
+                    for part in re.split(r"\s+(?=For\s+)", row_text)
+                    if part.strip()
+                ]
+                if len(parts) == len(numbers):
+                    row_text = parts[numbers.index(target)]
+        row_clauses: list[str] = []
+        for clause in split_condition_text(row_text):
+            clause = clause.strip(" .")
+            if not clause:
+                continue
+            if _is_measurement_definition(clause):
+                row_clauses.extend(
+                    atom
+                    for atom in _condition_atoms(clause)
+                    if not _is_measurement_definition(atom)
+                )
+                continue
+            match = re.match(
+                r"^(.*?),\s*\((Note\s*\d+(?:\s*,\s*Note\s*\d+)*)\)$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if match:
+                row_clauses.append(match.group(1).strip())
+                row_clauses.extend(
+                    note.strip()
+                    for note in match.group(2).split(",")
+                    if note.strip()
+                )
+            else:
+                row_clauses.append(clause)
+        row_clauses.extend(_condition_atoms(primary.parameter_name or ""))
+        if row_clauses:
+            defaults = [
+                default
+                for default in defaults
+                if not _is_generic_scope_condition(default)
+            ]
+        footnote_clauses: list[str] = []
+        notes = list(
+            self.evidence_store.footnotes_for_evidence(primary)
+        )
+        notes.extend(
+            ref for ref in evidence_refs
+            if getattr(ref, "kind", None) == "footnote"
+        )
+        seen_notes: set[str] = set()
+        for note in notes:
+            if note.evidence_id in seen_notes:
+                continue
+            seen_notes.add(note.evidence_id)
+            marker_match = re.search(r"(\d+)", note.text or "")
+            marker = marker_match.group(1) if marker_match else None
+            clause = _footnote_condition_clause(
+                note.text or "",
+                marker,
+            )
+            if clause:
+                footnote_clauses.append(clause)
+        resolved = resolve_conditions(
+            list(defaults),
+            row_clauses,
+            footnote_clauses,
+        )
+        conditions = [
+            item for item in resolved.get("effective_conditions", [])
+            if item and not _is_measurement_definition(item)
+        ]
+        if (
+            table is not None
+            and primary.row_index is not None
+            and value_type in {"min", "max"}
+        ):
+            row = (
+                table.rows[primary.row_index]
+                if 0 <= primary.row_index < len(table.rows)
+                else []
+            )
+            section_text = (
+                section.text if section is not None else None
+            )
+            if (
+                any(
+                    str(cell).strip() in {"·", "•", "●"}
+                    for cell in row
+                )
+                or (
+                    value_type in {"min", "max"}
+                    and _table_boldface_temperature_policy(section_text)
+                )
+            ):
+                full_range = _document_temperature_range(
+                    self.document_index
+                )
+                if full_range:
+                    conditions = [
+                        item for item in conditions
+                        if not item.casefold().startswith("ta")
+                    ]
+                    conditions.append(full_range)
+        deduped: list[str] = []
+        seen: set[str] = set()
+        for item in conditions:
+            clean = re.sub(
+                r"^(?:For|At)\s+",
+                "",
+                _clean_atom(item),
+                flags=re.IGNORECASE,
+            )
+            key = clean.casefold()
+            if key and key not in seen:
+                seen.add(key)
+                deduped.append(clean)
+        return "; ".join(deduped) or None
+
+    def footnote_refs_for_conditions(
+        self,
+        evidence_refs: list[EvidenceRef],
+        conditions: str | None,
+    ) -> list[EvidenceRef]:
+        """Return bound footnotes cited by assembled ``Note N`` clauses."""
+
+        markers = set(
+            re.findall(r"\bNote\s*(\d+)\b", str(conditions or ""),
+                       flags=re.IGNORECASE)
+        )
+        if not markers:
+            return []
+        existing = {ref.evidence_id for ref in evidence_refs}
+        refs: list[EvidenceRef] = []
+        for ref in evidence_refs:
+            if getattr(ref, "kind", None) != "table_row":
+                continue
+            for footnote in self.evidence_store.footnotes_for_evidence(
+                ref
+            ):
+                marker = re.search(r"(\d+)", footnote.text or "")
+                if (
+                    marker
+                    and marker.group(1) in markers
+                    and footnote.evidence_id not in existing
+                ):
+                    existing.add(footnote.evidence_id)
+                    refs.append(footnote)
+        return refs
+
     def _check_conditions(
         self,
         candidate: ParameterCandidate,
@@ -1582,27 +1913,30 @@ class V2Validator:
         )
         required_clauses = set(condition_clauses(required_text))
 
-        allowed_text = canonical_condition_text(" ".join(
-            value
-            for value in (
-                evidence.parameter_name,
-                context.row_conditions,
-                context.table_conditions,
-                context.section_conditions,
-                *(
-                    ref.text
-                    for ref in candidate.evidence_refs
-                    if (
-                        ref.kind == "text"
-                        or (
-                            ref.kind == "footnote"
-                            and footnote_applies(ref, evidence)
-                        )
-                    )
-                ),
-            )
-            if value
-        ))
+        allowed_parts = [
+            evidence.parameter_name,
+            context.row_conditions,
+            context.table_conditions,
+            context.section_conditions,
+            _document_temperature_range(self.document_index),
+        ]
+        for ref in candidate.evidence_refs:
+            if ref.kind == "text":
+                allowed_parts.append(ref.text)
+            elif ref.kind == "footnote" and footnote_applies(
+                ref, evidence
+            ):
+                allowed_parts.append(ref.text)
+                marker = re.search(r"(\d+)", ref.text or "")
+                derived = _footnote_condition_clause(
+                    ref.text or "",
+                    marker.group(1) if marker else None,
+                )
+                if derived:
+                    allowed_parts.append(derived)
+        allowed_text = canonical_condition_text(
+            " ".join(value for value in allowed_parts if value)
+        )
 
         if not candidate_clauses:
             if required_clauses or (

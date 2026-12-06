@@ -359,6 +359,7 @@ def repair_candidate(
     evidence,
     *,
     document_index=None,
+    validator=None,
 ) -> RepairDecision:
     codes = list(validation.error_codes)
     if (
@@ -382,7 +383,15 @@ def repair_candidate(
     if any(code in CONDITION_CODES for code in codes):
         action = "conditions"
         new_conditions = evidence.test_conditions
-        if document_index is not None:
+        if validator is not None:
+            assembled = validator.assemble_conditions(
+                candidate.evidence_refs,
+                candidate.value_type,
+                candidate.raw_value,
+            )
+            if assembled:
+                new_conditions = assembled
+        elif document_index is not None:
             context = resolve_condition_context(
                 document_index,
                 evidence,
@@ -406,6 +415,7 @@ def repair_candidate(
                 error_codes=codes,
             )
         updates["test_conditions"] = new_conditions
+        updates["conditions_assembled"] = True
 
     elif any(code in UNIT_CODES for code in codes):
         action = "unit"
@@ -565,6 +575,7 @@ def repair_round(
                     if validator is not None
                     else None
                 ),
+                validator=validator,
             )
 
         history.append(

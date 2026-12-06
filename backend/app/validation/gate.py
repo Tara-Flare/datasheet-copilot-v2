@@ -48,6 +48,36 @@ def _dedupe(values) -> list[str]:
     return result
 
 
+def _citations_are_document_common(
+    candidate: ParameterCandidate,
+    validator: V2Validator,
+) -> bool:
+    """Return True when cited tables are not split by part/variant.
+
+    A no-variant candidate is document scope when every cited table is a
+    common specification table. Tables with a part-number/variant column are
+    variant-specific and still require an explicit selection.
+    """
+
+    index = validator.document_index
+    table_ids = {
+        ref.table_id
+        for ref in candidate.evidence_refs
+        if ref.table_id is not None
+    }
+    if not table_ids:
+        return False
+    for table_id in table_ids:
+        table = index.get_table(table_id)
+        if table is None:
+            return False
+        for column in table.columns:
+            header = str(column or "").casefold()
+            if "part number" in header or "variant" in header:
+                return False
+    return True
+
+
 def _variant_scope(
     candidate: ParameterCandidate,
     validator: V2Validator,
@@ -68,9 +98,34 @@ def _variant_scope(
         for variant in index.variants
         if variant.split("/", 1)[0].strip()
     }
-    if index.part_number and base_parts == {index.part_number}:
+    part_base = (
+        index.part_number.split("/", 1)[0].strip()
+        if index.part_number
+        else ""
+    )
+    if part_base and base_parts == {part_base}:
         return "*", "same_base_part_number"
+    prefix = _common_prefix(sorted(base_parts))
+    if (
+        part_base
+        and len(prefix) >= 4
+        and part_base.startswith(prefix)
+        and _citations_are_document_common(candidate, validator)
+    ):
+        return "*", "document_common_table"
     return "*", "unconfirmed_document_scope"
+
+
+def _common_prefix(values: list[str]) -> str:
+    if not values:
+        return ""
+    prefix = values[0]
+    for value in values[1:]:
+        while not value.startswith(prefix):
+            prefix = prefix[:-1]
+            if not prefix:
+                return ""
+    return prefix.rstrip("-_ /")
 
 
 def _business_identity(
@@ -369,6 +424,8 @@ def _conditions_review_issues(
     candidate: ParameterCandidate,
     skill,
 ) -> list[str]:
+    if getattr(candidate, "conditions_assembled", False):
+        return []
     text = str(candidate.test_conditions or "").strip()
     if not text:
         return []

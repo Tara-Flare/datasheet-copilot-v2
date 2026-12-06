@@ -36,6 +36,9 @@ Implemented and verified in this repository:
 - G6 generic section/condition/evaluator fixes with G5 offline regression
 - G7 explicit-state, multi-value binding, Gold source-evidence and final offline regression fixes
 - G7 frozen development Gold (62 records) and real four-document six-parameter regression
+- G7 deterministic condition assembly, measurement-definition split, legal-zero backfill and HITL/invalid separation
+- G7 final business-loop acceptance: 0 HITL records, 60/71 auto-validated candidates,
+  validated strict/content micro F1 0.6721/0.9836, 4/4 documents committed/exported
 
 G3 development acceptance:
 

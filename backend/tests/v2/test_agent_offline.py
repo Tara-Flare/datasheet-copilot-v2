@@ -75,14 +75,18 @@ def candidate_draft(
         "TJ = -40°C to +85°C; 0.8 V <= VOUT < 1.0 V"
     ),
     raw_name="VDO / Dropout voltage",
+    value_type=None,
 ):
-    return {
+    draft = {
         "raw_name": raw_name,
         "raw_value": raw_value,
         "unit": unit,
         "test_conditions": test_conditions,
         "evidence_ids": evidence_ids,
     }
+    if value_type is not None:
+        draft["value_type"] = value_type
+    return draft
 
 
 def candidate_json(evidence_ids, **kwargs):
@@ -168,9 +172,11 @@ def test_agent_calls_real_tools_and_returns_evidence(tps7a02_tools):
     assert candidate.parameter_name == "dropout_voltage"
     assert candidate.raw_value == "1050"
     assert candidate.unit == "mV"
-    assert candidate.test_conditions == (
-        "TJ = -40°C to +85°C; 0.8 V <= VOUT < 1.0 V"
-    )
+    assert candidate.test_conditions is not None
+    assert "TJ = -40°C to +85°C" in candidate.test_conditions
+    assert "0.8 V ≤ VOUT < 1.0 V" in candidate.test_conditions
+    assert "IOUT = 200 mA" in candidate.test_conditions
+    assert "VOUT = VOUT(nom) x 95%" not in candidate.test_conditions
     assert candidate.status == "candidate"
     assert candidate.notes == []
     assert [ref.evidence_id for ref in candidate.evidence_refs] == [
@@ -239,6 +245,8 @@ def run_candidates(
     candidates,
     *,
     row_indices=(18, 25),
+    parameter_name="dropout_voltage",
+    table_id=9,
 ):
     responses = [
         make_response(
@@ -257,7 +265,7 @@ def run_candidates(
                     "call_table",
                     "read_table",
                     {
-                        "table_id": 9,
+                        "table_id": table_id,
                         "row_indices": list(row_indices),
                     },
                 ),
@@ -271,14 +279,43 @@ def run_candidates(
         ),
         make_response(
             content=json.dumps({
-                "parameter_name": "dropout_voltage",
+                "parameter_name": parameter_name,
                 "candidates": candidates,
             }, ensure_ascii=False),
             finish_reason="stop",
         ),
     ]
     agent, _ = make_agent(tps7a02_tools, responses)
-    return agent.run("dropout_voltage")
+    return agent.run(parameter_name)
+
+
+def test_agent_backfills_legal_zero_value(tps7a02_tools):
+    result = run_candidates(
+        tps7a02_tools,
+        [
+            candidate_draft(
+                ["ev-t7-r3"],
+                raw_value="200",
+                unit="mA",
+                test_conditions=None,
+                raw_name="IOUT / Output current",
+                value_type="max",
+            )
+        ],
+        row_indices=(3,),
+        parameter_name="output_current",
+        table_id=7,
+    )
+
+    assert result.status == "CANDIDATE_READY"
+    by_type = {
+        candidate.value_type: candidate
+        for candidate in result.candidates
+    }
+    assert by_type["min"].raw_value == "0"
+    assert by_type["max"].raw_value == "200"
+    assert by_type["min"].validation is not None
+    assert by_type["min"].validation.status == "validated"
 
 
 def test_agent_returns_both_dropout_rows_with_bound_footnote(tps7a02_tools):
@@ -619,7 +656,7 @@ def test_agent_rejects_unit_mismatch(tps7a02_tools):
     assert "UNIT_MISMATCH" in candidate.notes
 
 
-def test_agent_rejects_partial_conditions(tps7a02_tools):
+def test_agent_assembles_partial_conditions(tps7a02_tools):
     result = run_candidates(tps7a02_tools, [
         candidate_draft(
             ["ev-t9-r18", "ev-fn-fn-p7-4"],
@@ -628,8 +665,11 @@ def test_agent_rejects_partial_conditions(tps7a02_tools):
     ])
 
     candidate = result.candidates[0]
-    assert candidate.status == "pending_review"
-    assert "CONDITION_PARTIAL" in candidate.notes
+    assert candidate.status == "candidate"
+    assert candidate.notes == []
+    assert candidate.conditions_assembled is True
+    assert "TJ = -40°C to +85°C" in (candidate.test_conditions or "")
+    assert "IOUT = 200 mA" in (candidate.test_conditions or "")
 
 
 def test_agent_requires_footnote_binding(tps7a02_tools):

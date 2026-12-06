@@ -22,6 +22,7 @@ TaskStatus/TaskOutcome are task-level. ValidationStatus stays per Candidate.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
@@ -136,6 +137,10 @@ def create_parameter_nodes(
         try:
             agent_result = agent.run(task.parameter_name)
         except Exception:  # noqa: BLE001 - graph boundary
+            logging.getLogger(__name__).exception(
+                "parameter extraction failed: %s",
+                task.parameter_name,
+            )
             return {
                 "candidates": [],
                 "errors": ["AGENT_ERROR"],

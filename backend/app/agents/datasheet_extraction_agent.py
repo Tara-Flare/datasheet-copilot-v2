@@ -15,6 +15,7 @@ from typing import Any
 
 from app.budget.retry import RetryPolicy
 from app.budget.tokens import estimate_chat_tokens
+from app.parsing.normalization import parse_number
 from app.schemas.candidate import (
     AgentResult,
     CandidateDraft,
@@ -28,6 +29,7 @@ from app.tools.registry import ToolExecutor, ToolRegistry
 from app.validation.v2_validator import (
     V2Validator,
     apply_validation_result,
+    available_value_fields,
     fragment_matches_candidate,
 )
 
@@ -705,6 +707,21 @@ class DatasheetExtractionAgent:
                 test_conditions=draft.test_conditions,
                 evidence_refs=refs,
             )
+            assembled = self.validator.assemble_conditions(
+                refs,
+                candidate.value_type,
+                candidate.raw_value,
+            )
+            if assembled:
+                extra_refs = self.validator.footnote_refs_for_conditions(
+                    refs,
+                    assembled,
+                )
+                candidate = candidate.model_copy(update={
+                    "test_conditions": assembled,
+                    "conditions_assembled": True,
+                    "evidence_refs": [*refs, *extra_refs],
+                })
             validation = self.validator.validate_candidate(
                 candidate,
                 candidate_index=len(candidates) + 1,
@@ -713,6 +730,64 @@ class DatasheetExtractionAgent:
             candidates.append(
                 apply_validation_result(candidate, validation)
             )
+
+        existing_rows = {
+            (ref.evidence_id, candidate.value_type)
+            for candidate in candidates
+            for ref in candidate.evidence_refs
+            if getattr(ref, "kind", None) == "table_row"
+        }
+        seen_rows: set[str] = set()
+        zero_candidates: list[ParameterCandidate] = []
+        for candidate in list(candidates):
+            for ref in candidate.evidence_refs:
+                if getattr(ref, "kind", None) != "table_row":
+                    continue
+                if ref.evidence_id in seen_rows:
+                    continue
+                seen_rows.add(ref.evidence_id)
+                available, _ = available_value_fields(ref)
+                for value_type, text in available.items():
+                    if parse_number(text) != 0:
+                        continue
+                    if (ref.evidence_id, value_type) in existing_rows:
+                        continue
+                    zero = ParameterCandidate(
+                        parameter_name=parameter_name,
+                        raw_name=ref.parameter_name,
+                        raw_value="0",
+                        value_type=value_type,
+                        unit=ref.raw_unit,
+                        evidence_refs=[ref],
+                    )
+                    assembled = self.validator.assemble_conditions(
+                        [ref],
+                        value_type,
+                        "0",
+                    )
+                    if assembled:
+                        extra_refs = (
+                            self.validator.footnote_refs_for_conditions(
+                                [ref],
+                                assembled,
+                            )
+                        )
+                        zero = zero.model_copy(update={
+                            "test_conditions": assembled,
+                            "conditions_assembled": True,
+                            "evidence_refs": [ref, *extra_refs],
+                        })
+                    validation = self.validator.validate_candidate(
+                        zero,
+                        candidate_index=len(candidates) + len(
+                            zero_candidates
+                        ) + 1,
+                        expected_parameter_name=parameter_name,
+                    )
+                    zero_candidates.append(
+                        apply_validation_result(zero, validation)
+                    )
+        candidates.extend(zero_candidates)
 
         if missing_evidence:
             errors.append("EVIDENCE_NOT_FOUND")

@@ -31,6 +31,7 @@ class ParameterCandidate(BaseModel):
     candidate_version: int = 0
     unit: str | None = None
     test_conditions: str | None = None
+    conditions_assembled: bool = False
     evidence_refs: list[EvidenceRef] = Field(default_factory=list)
     status: CandidateStatus = "candidate"
     review_status: ReviewStatus | None = None

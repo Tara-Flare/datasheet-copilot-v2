@@ -85,7 +85,8 @@ def split_condition_text(text: str | None) -> list[str]:
     parts: list[str] = []
     for part in re.split(r"[;|]", raw):
         subparts = re.split(
-            r",\s*(?=[A-Z][A-Z0-9()/]*\s*(?:=|≤|≥|<|>))",
+            r",\s*(?=(?:[A-Za-z]|\d|\.)[^,;]{0,32}?"
+            r"(?:<=|>=|<|>|=|≤|≥))",
             part,
         )
         for subpart in subparts:

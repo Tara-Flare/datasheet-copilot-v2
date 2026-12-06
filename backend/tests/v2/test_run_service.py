@@ -232,7 +232,15 @@ def test_run_service_full_run_commits_exports_and_persists_status(
 def test_run_service_review_round_and_terminal_guard(
     tps7a02_tools,
     tmp_path,
+    monkeypatch,
 ):
+    # Review mechanics are tested independently of deterministic condition
+    # assembly: force the pre-assembly path so the draft stays incomplete.
+    monkeypatch.setattr(
+        V2Validator,
+        "assemble_conditions",
+        lambda self, refs, value_type, raw_value=None: None,
+    )
     service = _service(
         tps7a02_tools,
         tmp_path,
