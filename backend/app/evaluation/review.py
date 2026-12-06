@@ -19,6 +19,7 @@ from typing import Any
 from app.evaluation.coverage import EVALUABLE_STATUSES, MVP_PARAMETERS
 from app.evaluation.normalization import (
     canonical_unit,
+    normalize_condition_text,
     parse_decimal,
     to_condition_clauses,
     unit_dimension,
@@ -145,6 +146,9 @@ def qc_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
             str(row.get("row_index") or ""),
             str(row.get("fragment_index") or ""),
             str(row.get("gold_value_type") or ""),
+            normalize_condition_text(
+                row.get("gold_conditions") or ""
+            ),
         )
         duplicate_keys[duplicate_key].append(line_no)
 
@@ -373,6 +377,36 @@ def write_coverage_template(
     }
 
 
+def _json_value(value: Any) -> Any:
+    if value in (None, ""):
+        return None
+    if not isinstance(value, str):
+        return value
+    try:
+        return json.loads(value)
+    except ValueError:
+        return value
+
+
+def _auxiliary_evidence(value: Any) -> list[EvidenceSpec]:
+    if not value:
+        return []
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return []
+    if not isinstance(value, list):
+        return []
+    result = []
+    for item in value:
+        try:
+            result.append(EvidenceSpec.model_validate(item))
+        except Exception:  # noqa: BLE001 - review boundary
+            continue
+    return result
+
+
 def _read_coverage(path: str | Path | None) -> list[dict[str, Any]]:
     if path is None:
         return []
@@ -511,7 +545,10 @@ def import_review_rows(
                         ),
                         text=str(row.get("raw_row_text") or ""),
                         source_hash=source_hash or None,
-                    )
+                    ),
+                    auxiliary=_auxiliary_evidence(
+                        row.get("auxiliary_evidence_json")
+                    ),
                 ),
                 review=ReviewSpec(
                     status="confirmed",
@@ -536,6 +573,28 @@ def import_review_rows(
                     "auto_qc_flags": sorted(
                         _flags(row.get("auto_qc_flags"))
                     ),
+                    "table_default_conditions": str(
+                        row.get("table_default_conditions") or ""
+                    ),
+                    "row_conditions": str(
+                        row.get("row_conditions") or ""
+                    ),
+                    "footnote_conditions": str(
+                        row.get("footnote_conditions") or ""
+                    ),
+                    "condition_sources": _json_value(
+                        row.get("condition_sources")
+                    ),
+                    "provenance_notes": str(
+                        row.get("provenance_notes") or ""
+                    ),
+                    "auxiliary_evidence_ids": [
+                        spec.evidence_id
+                        for spec in _auxiliary_evidence(
+                            row.get("auxiliary_evidence_json")
+                        )
+                        if spec.evidence_id
+                    ],
                 },
             )
         )

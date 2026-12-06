@@ -1106,3 +1106,91 @@ ZIP:
 ```
 
 No held-out extraction experiment was run.
+
+## 25. G5 Held-out Cross-Device Evaluation
+
+### 25.1 Frozen Gold
+
+Three held-out Gold datasets were confirmed, audited and frozen:
+
+| Document | Records | Dataset version | Freeze SHA256 |
+|---|---:|---|---|
+| MCP1700 | 10 | `mcp1700-sixparam-gold-g5-20261206` | `69d41952b79c5c48851d4fc766ae75de499b8e10bdc54bbd5b32cab5141c41d1` |
+| SPX3819 | 12 | `spx3819-sixparam-gold-g5-20261206` | `1cd4f4dedcfd8ae007bcafb3268189acc24b7e1ff531d9fc5e2e96921c26f4c9` |
+| TLV702 | 15 | `tlv702-sixparam-gold-g5-20261206` | `e775f344e2d2c06bcebb6902102f890a85f8460d489814b4ef7c23274fe07da7` |
+
+Combined manifest SHA256:
+
+```text
+87df2efc3c205f0cd95d23e7537abb7c2249119e910b7736dbcf7b747ec48d26
+```
+
+Coverage: 288 scopes = 12 `complete`, 24 `confirmed_absent`, 252
+`out_of_scope`; no `partial` or `unannotated` scope.
+
+A final data-quality audit added the MCP1700 Dropout row-level
+`VR > 2.5V` / `VR < 2.5V` conditions and the TLV702 Dropout footnote evidence,
+then re-froze the Gold. The Agent only reads PDFs, so the live runs were not
+rerun; all reported metrics use the final freeze.
+
+### 25.2 Live runs
+
+All three runs used the G4 Agent baseline without changes to Agent, Prompt,
+Skill, Validator, Repair or Gate.
+
+| Document | Run ID | Status | HITL | Candidates | Validated | Requests | Tokens | Wall |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| MCP1700 | `g5-mcp1700-sixparam-live-20261206T065938Z` | `partially_succeeded` | no | 13 | 0 | 26 | 106,200 | 13.837 s |
+| SPX3819 | `g5-spx3819-sixparam-live-20261206T070023Z` | `awaiting_review` | yes | 20 | 0 | 27 | 125,824 | 15.734 s |
+| TLV702 | `g5-tlv702-sixparam-live-20261206T070135Z` | `awaiting_review` | yes | 13 | 5 | 19 | 62,517 | 10.072 s |
+
+HITL was not auto-approved. SPX3819 stopped on a title-derived `500 mA`
+output-current candidate without table-row evidence. TLV702 stopped on six
+Table 6 input/output candidates with missing conditions.
+
+### 25.3 Metrics
+
+Strict aggregate:
+
+| Stage | Docs | TP | FP | FN | Micro P | Micro R | Micro F1 | Macro F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| candidate | 3/3 | 12 | 23 | 25 | 0.3429 | 0.3243 | 0.3333 | 0.3333 |
+| validated | 3/3 | 0 | 5 | 37 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| committed | 1/3 | 0 | 0 | 10 | — | 0.0000 | — | — |
+
+Content-level diagnostic (in-scope predictions only; conditions ignored;
+not official):
+
+| Stage | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| candidate | 35 | 0 | 2 | 1.0000 | 0.9459 | 0.9722 |
+| validated | 5 | 0 | 32 | 1.0000 | 0.1351 | 0.2381 |
+
+Key per-document results:
+
+- SPX3819 Dropout candidate: 12/12 strict, F1 1.0. Validated stage is 0/12
+  because Validator rejects `EXCLUDED_SOURCE_SECTION`.
+- MCP1700 candidate: values, units, identities and evidence are correct, but
+  all 10 strict matches fail on `CONDITION_MISMATCH`; common table conditions
+  are not inherited.
+- TLV702 candidate: 13/15 content matches; all 15 strict matches fail on
+  conditions; validated dropout/shutdown (5 records) also fail on missing
+  common conditions.
+
+### 25.4 Root causes
+
+- `EXCLUDED_SOURCE_SECTION`: section title is the vendor/part name, so the
+  Validator does not recognize the electrical table (MCP1700/SPX3819).
+- `UNIT_NOT_IN_EVIDENCE`: unit inheritance from table header/merged unit cells
+  is not accepted (MCP1700/SPX3819).
+- `CONDITION_NOT_IN_EVIDENCE`: table-header common conditions and footnotes are
+  not accepted as condition evidence (MCP1700).
+- `CONDITION_MISSING`: Table 6 candidates have no conditions, blocking HITL
+  (TLV702).
+- `PARAMETER_ROW_MISMATCH` / `ROW_IDENTITY_CONDITION_MISMATCH`: `IGND Ground pin
+  current` is not accepted as `quiescent_current` (TLV702).
+
+No human ingestion audit was performed; `error_ingestion_rate` remains
+`not_measured`.
+
+Full report: `docs/v2/evaluation/G5_IMPLEMENTATION_REPORT.md`.

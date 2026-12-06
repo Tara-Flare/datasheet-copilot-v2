@@ -26,12 +26,13 @@ Implemented and verified in this repository:
 - SQLite commit, CSV/JSON export
 - HITL review and cross-process recovery
 - Global model/tool/token/retry/runtime budget
-- V2 + P0 regression suite (360 tests)
+- V2 + P0 regression suite (364 tests)
 - E0–E6 live evaluation and offline replay (`docs/v2/evaluation/LIVE_LLM_EVALUATION.md`)
 - G3 TPS7A02 six-parameter development Gold (25 records, frozen SHA256)
 - G4 unified extraction specification (`docs/v2/evaluation/EXTRACTION_SPEC.md`)
 - Formal logical-row repair for Ground Current in DocumentIndex/EvidenceStore/Tools
-- G4 held-out source-only review packages for MCP1700 / SPX3819 / TLV702
+- G5 frozen held-out Gold for MCP1700 / SPX3819 / TLV702 (37 records)
+- G5 real six-parameter cross-device evaluation and failure diagnosis
 
 G3 development acceptance:
 
@@ -47,6 +48,26 @@ G3 development acceptance:
   expanding the TJ row value. Provisional evaluation on that candidate gives
   E6 strict 25/25 and E5 strict 24/25 (only 60 nA missing). The candidate is
   pending human confirmation and is not frozen.
+
+G5 held-out cross-device status:
+
+- Three held-out Gold datasets are frozen: MCP1700 10, SPX3819 12, TLV702 15
+  records; combined manifest SHA256
+  `87df2efc3c205f0cd95d23e7537abb7c2249119e910b7736dbcf7b747ec48d26`.
+- Coverage is fully audited: 12 complete, 24 confirmed_absent, 252
+  out_of_scope scopes; no partial/unannotated scope.
+- Three real six-parameter runs were executed without tuning the Agent:
+  MCP1700 `partially_succeeded`; SPX3819 and TLV702 stopped at HITL and were
+  not auto-approved.
+- SPX3819 Dropout candidate strict F1 is 1.0 (12/12). MCP1700/TLV702 values,
+  units, identities and evidence are largely correct, but strict P/R/F1 is low
+  because common conditions are not inherited and Validator/Gate rejects
+  `EXCLUDED_SOURCE_SECTION`, unit-evidence and row-identity cases.
+- G5 did not modify Agent/Prompt/Skill/Validator/Repair/Gate during the runs.
+  The held-out result is a generalization diagnosis, not a production-ready
+  acceptance of the current baseline.
+- See `docs/v2/evaluation/G5_IMPLEMENTATION_REPORT.md`. The full acceptance
+  package is under the external G5 run root.
 
 Live validation status:
 
@@ -162,8 +183,8 @@ Full V2 + P0 regression with private fixtures:
 PYTHONPATH=backend python -m pytest backend/tests/v2 backend/tests/p0 -q
 ```
 
-Latest verified result: **360 passed**. Without private fixtures:
-**232 passed, 128 skipped**.
+Latest verified result: **364 passed**. Without private fixtures:
+**236 passed, 128 skipped**.
 
 Private fixtures are described in `FIXTURE_MANIFEST.json`. They are not
 committed. Use `V2_FIXTURE_ROOT` to point tests at an external fixture root.

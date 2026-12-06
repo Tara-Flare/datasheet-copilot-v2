@@ -107,6 +107,13 @@ def parse_table_defaults(lines: list[str]) -> dict[str, Any]:
                     lowered.startswith("at ")
                     and "=" in lowered
                 )
+                or (
+                    (
+                        "unless otherwise specified" in lowered
+                        or "unless otherwise noted" in lowered
+                    )
+                    and ("all limits" in lowered or "=" in lowered)
+                )
             )
         ):
             start = index
@@ -130,6 +137,36 @@ def parse_table_defaults(lines: list[str]) -> dict[str, Any]:
         text,
         flags=re.IGNORECASE,
     )
+    text = re.sub(
+        r"^.*?Electrical Characteristics:\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"^.*?unless otherwise specified,?\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"unless otherwise noted\.?",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"^.*?all limits are established for\s+",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.split(
+        r"\.\s*Boldface",
+        text,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
     text = re.sub(r"\s+and\s+", ", ", text)
     clauses = split_condition_text(text)
     conditions: list[str] = []

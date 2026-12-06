@@ -1,0 +1,2960 @@
+{
+  "schema": "g5-acceptance-summary/v1",
+  "date": "2026-12-06",
+  "status": "gold_frozen_runs_completed_with_open_hitl",
+  "final_review": {
+    "review_rows": 37,
+    "confirmed": 37,
+    "pending": 0,
+    "excluded_draft_rows": 68,
+    "excluded_by_document": {
+      "test:microchip_mcp1700": 5,
+      "test:maxlinear_spx3819": 46,
+      "test:ti_tlv702": 17
+    },
+    "coverage_rows": 288,
+    "coverage_status_counts": {
+      "out_of_scope": 252,
+      "complete": 12,
+      "confirmed_absent": 24
+    },
+    "qc": {
+      "ok": true,
+      "errors": 0,
+      "warnings": 0,
+      "high_risk": 32
+    }
+  },
+  "gold": {
+    "combined_sha256": "87df2efc3c205f0cd95d23e7537abb7c2249119e910b7736dbcf7b747ec48d26",
+    "total_records": 37,
+    "documents": {
+      "test:microchip_mcp1700": {
+        "document_id": "doc_44919ee695b5d6ef",
+        "dataset_version": "mcp1700-sixparam-gold-g5-20261206",
+        "records": 10,
+        "parameter_counts": {
+          "input_voltage": 2,
+          "quiescent_current": 2,
+          "dropout_voltage": 4,
+          "output_current": 2
+        },
+        "coverage_status_counts": {
+          "out_of_scope": 78,
+          "complete": 4,
+          "confirmed_absent": 8
+        },
+        "freeze_sha256": "69d41952b79c5c48851d4fc766ae75de499b8e10bdc54bbd5b32cab5141c41d1",
+        "frozen_gold": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/gold_build/test_microchip_mcp1700/frozen/gold_dataset.frozen.json",
+        "excluded_draft_rows": 5
+      },
+      "test:maxlinear_spx3819": {
+        "document_id": "doc_43b63129331150a2",
+        "dataset_version": "spx3819-sixparam-gold-g5-20261206",
+        "records": 12,
+        "parameter_counts": {
+          "dropout_voltage": 12
+        },
+        "coverage_status_counts": {
+          "out_of_scope": 48,
+          "confirmed_absent": 11,
+          "complete": 1
+        },
+        "freeze_sha256": "1cd4f4dedcfd8ae007bcafb3268189acc24b7e1ff531d9fc5e2e96921c26f4c9",
+        "frozen_gold": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/gold_build/test_maxlinear_spx3819/frozen/gold_dataset.frozen.json",
+        "excluded_draft_rows": 46
+      },
+      "test:ti_tlv702": {
+        "document_id": "doc_99b2370e84344870",
+        "dataset_version": "tlv702-sixparam-gold-g5-20261206",
+        "records": 15,
+        "parameter_counts": {
+          "input_voltage": 4,
+          "output_voltage": 2,
+          "output_current": 2,
+          "quiescent_current": 2,
+          "dropout_voltage": 2,
+          "shutdown_current": 3
+        },
+        "coverage_status_counts": {
+          "out_of_scope": 126,
+          "complete": 7,
+          "confirmed_absent": 5
+        },
+        "freeze_sha256": "e775f344e2d2c06bcebb6902102f890a85f8460d489814b4ef7c23274fe07da7",
+        "frozen_gold": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/gold_build/test_ti_tlv702/frozen/gold_dataset.frozen.json",
+        "excluded_draft_rows": 17
+      }
+    },
+    "manifest": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/gold_build/g5_holdout_gold_manifest.json"
+  },
+  "runs": {
+    "test:microchip_mcp1700": {
+      "run_id": "g5-mcp1700-sixparam-live-20261206T065938Z",
+      "status": "partially_succeeded",
+      "outcome": "mixed_results",
+      "hitl_required": false,
+      "review_batch": [],
+      "budget": {
+        "model_requests": 26,
+        "tool_calls": 31,
+        "tokens": 106200,
+        "retries": 0,
+        "elapsed_seconds": 13.837,
+        "budget_exhausted": false
+      },
+      "task_status_counts": {
+        "failed": 5,
+        "succeeded": 1
+      },
+      "task_succeeded": 1,
+      "candidates": 13,
+      "validated": 0,
+      "repair_rounds": 0,
+      "repair_actions": 0,
+      "run_dir": "/data/data1/sys/jupyter-lab/v2-live-runs/g5-holdout-sixparam-20261206T065935Z/mcp1700"
+    },
+    "test:maxlinear_spx3819": {
+      "run_id": "g5-spx3819-sixparam-live-20261206T070023Z",
+      "status": "awaiting_review",
+      "outcome": "",
+      "hitl_required": true,
+      "review_batch": [
+        {
+          "task_id": "doc_43b63129331150a2:output_current",
+          "parameter_name": "output_current",
+          "candidate_id": "doc_43b63129331150a2:output_current-c1",
+          "candidate_version": 0,
+          "validation_status": "pending_review",
+          "error_codes": [
+            "VARIANT_SCOPE_UNCONFIRMED"
+          ]
+        }
+      ],
+      "budget": {
+        "model_requests": 27,
+        "tool_calls": 36,
+        "tokens": 125824,
+        "retries": 0,
+        "elapsed_seconds": 15.734,
+        "budget_exhausted": false
+      },
+      "task_status_counts": {
+        "failed": 4,
+        "awaiting_review": 1,
+        "budget_exhausted": 1
+      },
+      "task_succeeded": 0,
+      "candidates": 20,
+      "validated": 0,
+      "repair_rounds": 0,
+      "repair_actions": 0,
+      "run_dir": "/data/data1/sys/jupyter-lab/v2-live-runs/g5-holdout-sixparam-20261206T065935Z/spx3819"
+    },
+    "test:ti_tlv702": {
+      "run_id": "g5-tlv702-sixparam-live-20261206T070135Z",
+      "status": "awaiting_review",
+      "outcome": "",
+      "hitl_required": true,
+      "review_batch": [
+        {
+          "task_id": "doc_99b2370e84344870:input_voltage",
+          "parameter_name": "input_voltage",
+          "candidate_id": "doc_99b2370e84344870:input_voltage-c1",
+          "candidate_version": 0,
+          "validation_status": "pending_review",
+          "error_codes": [
+            "VALIDATION_PENDING_REVIEW",
+            "CONDITION_MISSING"
+          ]
+        },
+        {
+          "task_id": "doc_99b2370e84344870:input_voltage",
+          "parameter_name": "input_voltage",
+          "candidate_id": "doc_99b2370e84344870:input_voltage-c2",
+          "candidate_version": 0,
+          "validation_status": "pending_review",
+          "error_codes": [
+            "VALIDATION_PENDING_REVIEW",
+            "CONDITION_MISSING"
+          ]
+        },
+        {
+          "task_id": "doc_99b2370e84344870:output_current",
+          "parameter_name": "output_current",
+          "candidate_id": "doc_99b2370e84344870:output_current-c1",
+          "candidate_version": 0,
+          "validation_status": "pending_review",
+          "error_codes": [
+            "VALIDATION_PENDING_REVIEW",
+            "CONDITION_MISSING"
+          ]
+        },
+        {
+          "task_id": "doc_99b2370e84344870:output_current",
+          "parameter_name": "output_current",
+          "candidate_id": "doc_99b2370e84344870:output_current-c2",
+          "candidate_version": 0,
+          "validation_status": "pending_review",
+          "error_codes": [
+            "VALIDATION_PENDING_REVIEW",
+            "CONDITION_MISSING"
+          ]
+        },
+        {
+          "task_id": "doc_99b2370e84344870:output_voltage",
+          "parameter_name": "output_voltage",
+          "candidate_id": "doc_99b2370e84344870:output_voltage-c1",
+          "candidate_version": 0,
+          "validation_status": "pending_review",
+          "error_codes": [
+            "VALIDATION_PENDING_REVIEW",
+            "CONDITION_MISSING"
+          ]
+        },
+        {
+          "task_id": "doc_99b2370e84344870:output_voltage",
+          "parameter_name": "output_voltage",
+          "candidate_id": "doc_99b2370e84344870:output_voltage-c2",
+          "candidate_version": 0,
+          "validation_status": "pending_review",
+          "error_codes": [
+            "VALIDATION_PENDING_REVIEW",
+            "CONDITION_MISSING"
+          ]
+        }
+      ],
+      "budget": {
+        "model_requests": 19,
+        "tool_calls": 20,
+        "tokens": 62517,
+        "retries": 0,
+        "elapsed_seconds": 10.072,
+        "budget_exhausted": false
+      },
+      "task_status_counts": {
+        "succeeded": 2,
+        "awaiting_review": 3,
+        "failed": 1
+      },
+      "task_succeeded": 2,
+      "candidates": 13,
+      "validated": 5,
+      "repair_rounds": 3,
+      "repair_actions": 0,
+      "run_dir": "/data/data1/sys/jupyter-lab/v2-live-runs/g5-holdout-sixparam-20261206T065935Z/tlv702"
+    }
+  },
+  "evaluation": {
+    "aggregate": {
+      "candidate": {
+        "tp": 12,
+        "fp": 23,
+        "fn": 25,
+        "documents_reached": 3,
+        "documents_total": 3,
+        "micro_precision": 0.3429,
+        "micro_recall": 0.3243,
+        "micro_f1": 0.3333,
+        "macro_f1": 0.3333
+      },
+      "validated": {
+        "tp": 0,
+        "fp": 5,
+        "fn": 37,
+        "documents_reached": 3,
+        "documents_total": 3,
+        "micro_precision": 0.0,
+        "micro_recall": 0.0,
+        "micro_f1": 0.0,
+        "macro_f1": 0.0
+      },
+      "committed": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "documents_reached": 1,
+        "documents_total": 3,
+        "micro_precision": null,
+        "micro_recall": 0.0,
+        "micro_f1": null,
+        "macro_f1": null
+      }
+    },
+    "documents": {
+      "test:microchip_mcp1700": {
+        "document_id": "doc_44919ee695b5d6ef",
+        "dataset_version": "mcp1700-sixparam-gold-g5-20261206",
+        "gold_records": 10,
+        "run_status": "partially_succeeded",
+        "hitl_required": false,
+        "stages": {
+          "candidate": {
+            "reached": true,
+            "prediction_count": 13,
+            "metrics": {
+              "official": {
+                "tp": 0,
+                "fp": 10,
+                "fn": 10,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1": 0.0,
+                "formal_evaluable": true
+              },
+              "diagnostic": {
+                "tp": 0,
+                "fp": 10,
+                "fn": 10,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1": 0.0,
+                "note": "formal coverage complete"
+              },
+              "by_parameter": {
+                "dropout_voltage": {
+                  "gold": 4,
+                  "predictions": 4,
+                  "tp": 0,
+                  "fp": 4,
+                  "fn": 4,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                },
+                "input_voltage": {
+                  "gold": 2,
+                  "predictions": 2,
+                  "tp": 0,
+                  "fp": 2,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                },
+                "output_current": {
+                  "gold": 2,
+                  "predictions": 2,
+                  "tp": 0,
+                  "fp": 2,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                },
+                "quiescent_current": {
+                  "gold": 2,
+                  "predictions": 2,
+                  "tp": 0,
+                  "fp": 2,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                }
+              },
+              "field_accuracy": {
+                "identity": {
+                  "linked": 10,
+                  "correct": 10,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 1
+                },
+                "value_type": {
+                  "linked": 10,
+                  "correct": 10,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 5
+                },
+                "value": {
+                  "linked": 10,
+                  "correct": 10,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 1
+                },
+                "unit": {
+                  "linked": 10,
+                  "correct": 10,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 1
+                },
+                "conditions": {
+                  "linked": 10,
+                  "correct": 0,
+                  "accuracy": 0.0,
+                  "ambiguous_keys": 1
+                },
+                "evidence": {
+                  "linked": 10,
+                  "correct": 10,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 3
+                }
+              },
+              "coverage": [
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "input_voltage",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "quiescent_current",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "dropout_voltage",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 4,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "output_current",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                }
+              ],
+              "out_of_scope_predictions": [
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:output_voltage-c1",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "table:2",
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "output_voltage"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:output_voltage-c2",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "table:2",
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "output_voltage"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:output_voltage-c3",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "table:2",
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "output_voltage"
+                }
+              ],
+              "missing": [
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:input_voltage:t2:r1:fNone:min",
+                  "parameter_identity": "input_voltage",
+                  "value": "2.3",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "note 1"
+                  ],
+                  "evidence_id": "ev-t2-r1",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:input_voltage:t2:r1:fNone:max",
+                  "parameter_identity": "input_voltage",
+                  "value": "6.0",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "note 1"
+                  ],
+                  "evidence_id": "ev-t2-r1",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:quiescent_current:t2:r2:fNone:typ",
+                  "parameter_identity": "quiescent_current",
+                  "value": "1.6",
+                  "value_type": "typ",
+                  "unit": "µA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 0 ma"
+                  ],
+                  "evidence_id": "ev-t2-r2",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:quiescent_current:t2:r2:fNone:max",
+                  "parameter_identity": "quiescent_current",
+                  "value": "4",
+                  "value_type": "max",
+                  "unit": "µA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 0 ma"
+                  ],
+                  "evidence_id": "ev-t2-r2",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r9:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "178",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 250 ma, (note 1, note 5)",
+                    "vr > 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r9",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r9:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "350",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 250 ma, (note 1, note 5)",
+                    "vr > 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r9",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r10:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "150",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 200 ma, (note 1, note 5)",
+                    "vr < 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r10",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r10:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "350",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 200 ma, (note 1, note 5)",
+                    "vr < 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r10",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:output_current:t2:r3:vr_ge_2_5:min",
+                  "parameter_identity": "output_current",
+                  "value": "250",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "vr >= 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r3",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:output_current:t2:r3:vr_lt_2_5:min",
+                  "parameter_identity": "output_current",
+                  "value": "200",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "vr < 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r3",
+                  "reason": "CONDITION_MISMATCH"
+                }
+              ],
+              "extra": [
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:dropout_voltage-c1",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "178",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vr > 2.5v",
+                    "il = 250 ma, (note 1, note 5)"
+                  ],
+                  "evidence_id": "ev-t2-r9"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:dropout_voltage-c2",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "350",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vr > 2.5v",
+                    "il = 250 ma, (note 1, note 5)"
+                  ],
+                  "evidence_id": "ev-t2-r9"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:dropout_voltage-c3",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "150",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vr < 2.5v",
+                    "il = 200 ma, (note 1, note 5)"
+                  ],
+                  "evidence_id": "ev-t2-r10"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:dropout_voltage-c4",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "350",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vr < 2.5v",
+                    "il = 200 ma, (note 1, note 5)"
+                  ],
+                  "evidence_id": "ev-t2-r10"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:input_voltage-c1",
+                  "parameter_identity": "input_voltage",
+                  "value": "2.3",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [
+                    "note 1"
+                  ],
+                  "evidence_id": "ev-t2-r1"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:input_voltage-c2",
+                  "parameter_identity": "input_voltage",
+                  "value": "6.0",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [
+                    "note 1"
+                  ],
+                  "evidence_id": "ev-t2-r1"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:output_current-c1",
+                  "parameter_identity": "output_current",
+                  "value": "250",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [
+                    "for vr >= 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r3"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:output_current-c2",
+                  "parameter_identity": "output_current",
+                  "value": "200",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [
+                    "for vr < 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r3"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:quiescent_current-c1",
+                  "parameter_identity": "quiescent_current",
+                  "value": "1.6",
+                  "value_type": "typ",
+                  "unit": "uA",
+                  "conditions": [
+                    "il = 0 ma",
+                    "vin = vr + 1v"
+                  ],
+                  "evidence_id": "ev-t2-r2"
+                },
+                {
+                  "prediction_id": "doc_44919ee695b5d6ef:quiescent_current-c2",
+                  "parameter_identity": "quiescent_current",
+                  "value": "4",
+                  "value_type": "max",
+                  "unit": "uA",
+                  "conditions": [
+                    "il = 0 ma",
+                    "vin = vr + 1v"
+                  ],
+                  "evidence_id": "ev-t2-r2"
+                }
+              ],
+              "content_metrics": {
+                "tp": 10,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "micro_f1": 0.0,
+              "macro_f1": 0.0
+            }
+          },
+          "validated": {
+            "reached": true,
+            "prediction_count": 0,
+            "metrics": {
+              "official": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 10,
+                "precision": null,
+                "recall": 0.0,
+                "f1": null,
+                "formal_evaluable": true
+              },
+              "diagnostic": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 10,
+                "precision": null,
+                "recall": 0.0,
+                "f1": null,
+                "note": "formal coverage complete"
+              },
+              "by_parameter": {
+                "dropout_voltage": {
+                  "gold": 4,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 4,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                },
+                "input_voltage": {
+                  "gold": 2,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                },
+                "output_current": {
+                  "gold": 2,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                },
+                "quiescent_current": {
+                  "gold": 2,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                }
+              },
+              "field_accuracy": {
+                "identity": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 1
+                },
+                "value_type": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 5
+                },
+                "value": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 1
+                },
+                "unit": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 1
+                },
+                "conditions": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 1
+                },
+                "evidence": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 3
+                }
+              },
+              "coverage": [
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "input_voltage",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "quiescent_current",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "dropout_voltage",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 4,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "output_current",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                }
+              ],
+              "out_of_scope_predictions": [],
+              "missing": [
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:input_voltage:t2:r1:fNone:min",
+                  "parameter_identity": "input_voltage",
+                  "value": "2.3",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "note 1"
+                  ],
+                  "evidence_id": "ev-t2-r1",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:input_voltage:t2:r1:fNone:max",
+                  "parameter_identity": "input_voltage",
+                  "value": "6.0",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "note 1"
+                  ],
+                  "evidence_id": "ev-t2-r1",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:quiescent_current:t2:r2:fNone:typ",
+                  "parameter_identity": "quiescent_current",
+                  "value": "1.6",
+                  "value_type": "typ",
+                  "unit": "µA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 0 ma"
+                  ],
+                  "evidence_id": "ev-t2-r2",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:quiescent_current:t2:r2:fNone:max",
+                  "parameter_identity": "quiescent_current",
+                  "value": "4",
+                  "value_type": "max",
+                  "unit": "µA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 0 ma"
+                  ],
+                  "evidence_id": "ev-t2-r2",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r9:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "178",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 250 ma, (note 1, note 5)",
+                    "vr > 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r9",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r9:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "350",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 250 ma, (note 1, note 5)",
+                    "vr > 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r9",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r10:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "150",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 200 ma, (note 1, note 5)",
+                    "vr < 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r10",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r10:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "350",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 200 ma, (note 1, note 5)",
+                    "vr < 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r10",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:output_current:t2:r3:vr_ge_2_5:min",
+                  "parameter_identity": "output_current",
+                  "value": "250",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "vr >= 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r3",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:output_current:t2:r3:vr_lt_2_5:min",
+                  "parameter_identity": "output_current",
+                  "value": "200",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "vr < 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r3",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                }
+              ],
+              "extra": [],
+              "content_metrics": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 10,
+                "precision": null,
+                "recall": 0.0,
+                "f1": null
+              },
+              "micro_f1": null,
+              "macro_f1": null
+            }
+          },
+          "committed": {
+            "reached": true,
+            "prediction_count": 0,
+            "metrics": {
+              "official": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 10,
+                "precision": null,
+                "recall": 0.0,
+                "f1": null,
+                "formal_evaluable": true
+              },
+              "diagnostic": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 10,
+                "precision": null,
+                "recall": 0.0,
+                "f1": null,
+                "note": "formal coverage complete"
+              },
+              "by_parameter": {
+                "dropout_voltage": {
+                  "gold": 4,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 4,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                },
+                "input_voltage": {
+                  "gold": 2,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                },
+                "output_current": {
+                  "gold": 2,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                },
+                "quiescent_current": {
+                  "gold": 2,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                }
+              },
+              "field_accuracy": {
+                "identity": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 1
+                },
+                "value_type": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 5
+                },
+                "value": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 1
+                },
+                "unit": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 1
+                },
+                "conditions": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 1
+                },
+                "evidence": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 3
+                }
+              },
+              "coverage": [
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "input_voltage",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "quiescent_current",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "dropout_voltage",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 4,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_44919ee695b5d6ef",
+                  "parameter_identity": "output_current",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                }
+              ],
+              "out_of_scope_predictions": [],
+              "missing": [
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:input_voltage:t2:r1:fNone:min",
+                  "parameter_identity": "input_voltage",
+                  "value": "2.3",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "note 1"
+                  ],
+                  "evidence_id": "ev-t2-r1",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:input_voltage:t2:r1:fNone:max",
+                  "parameter_identity": "input_voltage",
+                  "value": "6.0",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "note 1"
+                  ],
+                  "evidence_id": "ev-t2-r1",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:quiescent_current:t2:r2:fNone:typ",
+                  "parameter_identity": "quiescent_current",
+                  "value": "1.6",
+                  "value_type": "typ",
+                  "unit": "µA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 0 ma"
+                  ],
+                  "evidence_id": "ev-t2-r2",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:quiescent_current:t2:r2:fNone:max",
+                  "parameter_identity": "quiescent_current",
+                  "value": "4",
+                  "value_type": "max",
+                  "unit": "µA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 0 ma"
+                  ],
+                  "evidence_id": "ev-t2-r2",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r9:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "178",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 250 ma, (note 1, note 5)",
+                    "vr > 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r9",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r9:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "350",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 250 ma, (note 1, note 5)",
+                    "vr > 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r9",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r10:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "150",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 200 ma, (note 1, note 5)",
+                    "vr < 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r10",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:dropout_voltage:t2:r10:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "350",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "il = 200 ma, (note 1, note 5)",
+                    "vr < 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r10",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:output_current:t2:r3:vr_ge_2_5:min",
+                  "parameter_identity": "output_current",
+                  "value": "250",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "vr >= 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r3",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_44919ee695b5d6ef:output_current:t2:r3:vr_lt_2_5:min",
+                  "parameter_identity": "output_current",
+                  "value": "200",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [
+                    "vin = vr + 1v",
+                    "iload = 100 ua",
+                    "cout = 1 uf (x7r)",
+                    "cin = 1 uf (x7r)",
+                    "ta = +25°c",
+                    "vr < 2.5v"
+                  ],
+                  "evidence_id": "ev-t2-r3",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                }
+              ],
+              "extra": [],
+              "content_metrics": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 10,
+                "precision": null,
+                "recall": 0.0,
+                "f1": null
+              },
+              "micro_f1": null,
+              "macro_f1": null
+            }
+          }
+        }
+      },
+      "test:maxlinear_spx3819": {
+        "document_id": "doc_43b63129331150a2",
+        "dataset_version": "spx3819-sixparam-gold-g5-20261206",
+        "gold_records": 12,
+        "run_status": "awaiting_review",
+        "hitl_required": true,
+        "stages": {
+          "candidate": {
+            "reached": true,
+            "prediction_count": 20,
+            "metrics": {
+              "official": {
+                "tp": 12,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0,
+                "formal_evaluable": true
+              },
+              "diagnostic": {
+                "tp": 12,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0,
+                "note": "formal coverage complete"
+              },
+              "by_parameter": {
+                "dropout_voltage": {
+                  "gold": 12,
+                  "predictions": 12,
+                  "tp": 12,
+                  "fp": 0,
+                  "fn": 0,
+                  "duplicates": 0,
+                  "precision_diagnostic": 1.0,
+                  "recall_diagnostic": 1.0
+                }
+              },
+              "field_accuracy": {
+                "identity": {
+                  "linked": 12,
+                  "correct": 12,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 0
+                },
+                "value_type": {
+                  "linked": 12,
+                  "correct": 12,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 4
+                },
+                "value": {
+                  "linked": 12,
+                  "correct": 12,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 0
+                },
+                "unit": {
+                  "linked": 12,
+                  "correct": 12,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 0
+                },
+                "conditions": {
+                  "linked": 12,
+                  "correct": 12,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 0
+                },
+                "evidence": {
+                  "linked": 12,
+                  "correct": 12,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 2
+                }
+              },
+              "coverage": [
+                {
+                  "document_id": "doc_43b63129331150a2",
+                  "parameter_identity": "dropout_voltage",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 12,
+                  "expected_scope": "specification",
+                  "split": "test"
+                }
+              ],
+              "out_of_scope_predictions": [
+                {
+                  "prediction_id": "doc_43b63129331150a2:input_voltage-c1",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "table:3",
+                  "document_id": "doc_43b63129331150a2",
+                  "parameter_identity": "input_voltage"
+                },
+                {
+                  "prediction_id": "doc_43b63129331150a2:input_voltage-c2",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "table:3",
+                  "document_id": "doc_43b63129331150a2",
+                  "parameter_identity": "input_voltage"
+                },
+                {
+                  "prediction_id": "doc_43b63129331150a2:output_current-c1",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "document",
+                  "document_id": "doc_43b63129331150a2",
+                  "parameter_identity": "output_current"
+                },
+                {
+                  "prediction_id": "doc_43b63129331150a2:quiescent_current-c1",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "table:2",
+                  "document_id": "doc_43b63129331150a2",
+                  "parameter_identity": "quiescent_current"
+                },
+                {
+                  "prediction_id": "doc_43b63129331150a2:quiescent_current-c2",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "table:2",
+                  "document_id": "doc_43b63129331150a2",
+                  "parameter_identity": "quiescent_current"
+                },
+                {
+                  "prediction_id": "doc_43b63129331150a2:shutdown_current-c1",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "table:2",
+                  "document_id": "doc_43b63129331150a2",
+                  "parameter_identity": "shutdown_current"
+                },
+                {
+                  "prediction_id": "doc_43b63129331150a2:shutdown_current-c2",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "table:2",
+                  "document_id": "doc_43b63129331150a2",
+                  "parameter_identity": "shutdown_current"
+                },
+                {
+                  "prediction_id": "doc_43b63129331150a2:shutdown_current-c3",
+                  "reason": "DOCUMENT_OR_PARAMETER_NOT_IN_GOLD_SCOPE",
+                  "prediction_scope": "table:2",
+                  "document_id": "doc_43b63129331150a2",
+                  "parameter_identity": "shutdown_current"
+                }
+              ],
+              "missing": [],
+              "extra": [],
+              "content_metrics": {
+                "tp": 12,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "micro_f1": 1.0,
+              "macro_f1": 1.0
+            }
+          },
+          "validated": {
+            "reached": true,
+            "prediction_count": 0,
+            "metrics": {
+              "official": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 12,
+                "precision": null,
+                "recall": 0.0,
+                "f1": null,
+                "formal_evaluable": true
+              },
+              "diagnostic": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 12,
+                "precision": null,
+                "recall": 0.0,
+                "f1": null,
+                "note": "formal coverage complete"
+              },
+              "by_parameter": {
+                "dropout_voltage": {
+                  "gold": 12,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 12,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                }
+              },
+              "field_accuracy": {
+                "identity": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 0
+                },
+                "value_type": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 4
+                },
+                "value": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 0
+                },
+                "unit": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 0
+                },
+                "conditions": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 0
+                },
+                "evidence": {
+                  "linked": 0,
+                  "correct": 0,
+                  "accuracy": null,
+                  "ambiguous_keys": 2
+                }
+              },
+              "coverage": [
+                {
+                  "document_id": "doc_43b63129331150a2",
+                  "parameter_identity": "dropout_voltage",
+                  "source_scope": "table:2",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 12,
+                  "expected_scope": "specification",
+                  "split": "test"
+                }
+              ],
+              "out_of_scope_predictions": [],
+              "missing": [
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r7:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "10",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 100ua"
+                  ],
+                  "evidence_id": "ev-t2-r7",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r7:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "60",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 100ua"
+                  ],
+                  "evidence_id": "ev-t2-r7",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r8:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "80",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 100ua"
+                  ],
+                  "evidence_id": "ev-t2-r8",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r9:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "125",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 50ma"
+                  ],
+                  "evidence_id": "ev-t2-r9",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r9:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "175",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 50ma"
+                  ],
+                  "evidence_id": "ev-t2-r9",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r10:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "250",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 50ma"
+                  ],
+                  "evidence_id": "ev-t2-r10",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r11:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "180",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 150ma"
+                  ],
+                  "evidence_id": "ev-t2-r11",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r11:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "350",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 150ma"
+                  ],
+                  "evidence_id": "ev-t2-r11",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r12:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "450",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 150ma"
+                  ],
+                  "evidence_id": "ev-t2-r12",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r13:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "340",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 500ma"
+                  ],
+                  "evidence_id": "ev-t2-r13",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r13:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "550",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 500ma"
+                  ],
+                  "evidence_id": "ev-t2-r13",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_43b63129331150a2:dropout_voltage:t2:r14:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "700",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "il = 500ma"
+                  ],
+                  "evidence_id": "ev-t2-r14",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                }
+              ],
+              "extra": [],
+              "content_metrics": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 12,
+                "precision": null,
+                "recall": 0.0,
+                "f1": null
+              },
+              "micro_f1": null,
+              "macro_f1": null
+            }
+          },
+          "committed": {
+            "reached": false,
+            "reason": "PREDICTION_EXPORT_MISSING: /data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/eval/eval_inputs/spx3819",
+            "metrics": null
+          }
+        }
+      },
+      "test:ti_tlv702": {
+        "document_id": "doc_99b2370e84344870",
+        "dataset_version": "tlv702-sixparam-gold-g5-20261206",
+        "gold_records": 15,
+        "run_status": "awaiting_review",
+        "hitl_required": true,
+        "stages": {
+          "candidate": {
+            "reached": true,
+            "prediction_count": 13,
+            "metrics": {
+              "official": {
+                "tp": 0,
+                "fp": 13,
+                "fn": 15,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1": 0.0,
+                "formal_evaluable": true
+              },
+              "diagnostic": {
+                "tp": 0,
+                "fp": 13,
+                "fn": 15,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1": 0.0,
+                "note": "formal coverage complete"
+              },
+              "by_parameter": {
+                "dropout_voltage": {
+                  "gold": 2,
+                  "predictions": 2,
+                  "tp": 0,
+                  "fp": 2,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                },
+                "input_voltage": {
+                  "gold": 4,
+                  "predictions": 2,
+                  "tp": 0,
+                  "fp": 2,
+                  "fn": 4,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                },
+                "output_current": {
+                  "gold": 2,
+                  "predictions": 2,
+                  "tp": 0,
+                  "fp": 2,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                },
+                "output_voltage": {
+                  "gold": 2,
+                  "predictions": 2,
+                  "tp": 0,
+                  "fp": 2,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                },
+                "quiescent_current": {
+                  "gold": 2,
+                  "predictions": 2,
+                  "tp": 0,
+                  "fp": 2,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                },
+                "shutdown_current": {
+                  "gold": 3,
+                  "predictions": 3,
+                  "tp": 0,
+                  "fp": 3,
+                  "fn": 3,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                }
+              },
+              "field_accuracy": {
+                "identity": {
+                  "linked": 13,
+                  "correct": 13,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 0
+                },
+                "value_type": {
+                  "linked": 13,
+                  "correct": 13,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 7
+                },
+                "value": {
+                  "linked": 13,
+                  "correct": 13,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 0
+                },
+                "unit": {
+                  "linked": 13,
+                  "correct": 13,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 0
+                },
+                "conditions": {
+                  "linked": 13,
+                  "correct": 0,
+                  "accuracy": 0.0,
+                  "ambiguous_keys": 0
+                },
+                "evidence": {
+                  "linked": 13,
+                  "correct": 11,
+                  "accuracy": 0.8461538461538461,
+                  "ambiguous_keys": 3
+                }
+              },
+              "coverage": [
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "input_voltage",
+                  "source_scope": "table:6",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "output_voltage",
+                  "source_scope": "table:6",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "output_current",
+                  "source_scope": "table:6",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "input_voltage",
+                  "source_scope": "table:8",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "quiescent_current",
+                  "source_scope": "table:8",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "dropout_voltage",
+                  "source_scope": "table:8",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "shutdown_current",
+                  "source_scope": "table:8",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 3,
+                  "expected_scope": "specification",
+                  "split": "test"
+                }
+              ],
+              "out_of_scope_predictions": [],
+              "missing": [
+                {
+                  "gold_id": "doc_99b2370e84344870:input_voltage:t6:r0:fNone:min",
+                  "parameter_identity": "input_voltage",
+                  "value": "2",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r0",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:input_voltage:t6:r0:fNone:max",
+                  "parameter_identity": "input_voltage",
+                  "value": "5.5",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r0",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:output_voltage:t6:r1:fNone:min",
+                  "parameter_identity": "output_voltage",
+                  "value": "1.2",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r1",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:output_voltage:t6:r1:fNone:max",
+                  "parameter_identity": "output_voltage",
+                  "value": "4.8",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r1",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:output_current:t6:r2:fNone:min",
+                  "parameter_identity": "output_current",
+                  "value": "0",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r2",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:output_current:t6:r2:fNone:max",
+                  "parameter_identity": "output_current",
+                  "value": "300",
+                  "value_type": "max",
+                  "unit": "mA",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r2",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:input_voltage:t8:r0:fNone:min",
+                  "parameter_identity": "input_voltage",
+                  "value": "2",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 10 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r0",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:input_voltage:t8:r0:fNone:max",
+                  "parameter_identity": "input_voltage",
+                  "value": "5.5",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 10 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r0",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:quiescent_current:t8:r6:fNone:typ",
+                  "parameter_identity": "quiescent_current",
+                  "value": "35",
+                  "value_type": "typ",
+                  "unit": "μA",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 0 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r6",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:quiescent_current:t8:r6:fNone:max",
+                  "parameter_identity": "quiescent_current",
+                  "value": "55",
+                  "value_type": "max",
+                  "unit": "μA",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 0 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r6",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:dropout_voltage:t8:r4:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "260",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = 0.98 x vout(nom)",
+                    "iout = 300 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r4",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:dropout_voltage:t8:r4:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "375",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = 0.98 x vout(nom)",
+                    "iout = 300 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r4",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:shutdown_current:t8:r8:fNone:typ",
+                  "parameter_identity": "shutdown_current",
+                  "value": "400",
+                  "value_type": "typ",
+                  "unit": "nA",
+                  "conditions": [
+                    "vin = 2 v",
+                    "iout = 10 ma",
+                    "ven <= 0.4 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r8",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:shutdown_current:t8:r9:fNone:typ",
+                  "parameter_identity": "shutdown_current",
+                  "value": "1",
+                  "value_type": "typ",
+                  "unit": "μA",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 10 ma",
+                    "ven <= 0.4 v",
+                    "2 v <= vin <= 4.5 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +85°c"
+                  ],
+                  "evidence_id": "ev-t8-r9",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:shutdown_current:t8:r9:fNone:max",
+                  "parameter_identity": "shutdown_current",
+                  "value": "2",
+                  "value_type": "max",
+                  "unit": "μA",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 10 ma",
+                    "ven <= 0.4 v",
+                    "2 v <= vin <= 4.5 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +85°c"
+                  ],
+                  "evidence_id": "ev-t8-r9",
+                  "reason": "CONDITION_MISMATCH"
+                }
+              ],
+              "extra": [
+                {
+                  "prediction_id": "doc_99b2370e84344870:dropout_voltage-c1",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "260",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = 0.98 x vout(nom)",
+                    "iout = 300 ma",
+                    "vdo is measured for devices with vout(nom) >=2.35 v"
+                  ],
+                  "evidence_id": "ev-t8-r4"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:dropout_voltage-c2",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "375",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = 0.98 x vout(nom)",
+                    "iout = 300 ma",
+                    "vdo is measured for devices with vout(nom) >=2.35 v"
+                  ],
+                  "evidence_id": "ev-t8-r4"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:input_voltage-c1",
+                  "parameter_identity": "input_voltage",
+                  "value": "2",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [],
+                  "evidence_id": "ev-t6-r0"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:input_voltage-c2",
+                  "parameter_identity": "input_voltage",
+                  "value": "5.5",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [],
+                  "evidence_id": "ev-t6-r0"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:output_current-c1",
+                  "parameter_identity": "output_current",
+                  "value": "300",
+                  "value_type": "max",
+                  "unit": "mA",
+                  "conditions": [],
+                  "evidence_id": "ev-t6-r2"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:output_current-c2",
+                  "parameter_identity": "output_current",
+                  "value": "0",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [],
+                  "evidence_id": "ev-t6-r2"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:output_voltage-c1",
+                  "parameter_identity": "output_voltage",
+                  "value": "1.2",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [],
+                  "evidence_id": "ev-t6-r1"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:output_voltage-c2",
+                  "parameter_identity": "output_voltage",
+                  "value": "4.8",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [],
+                  "evidence_id": "ev-t6-r1"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:quiescent_current-c1",
+                  "parameter_identity": "quiescent_current",
+                  "value": "35",
+                  "value_type": "typ",
+                  "unit": "μA",
+                  "conditions": [
+                    "iout = 0 ma"
+                  ],
+                  "evidence_id": "ev-t8-r6"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:quiescent_current-c2",
+                  "parameter_identity": "quiescent_current",
+                  "value": "55",
+                  "value_type": "max",
+                  "unit": "μA",
+                  "conditions": [
+                    "iout = 0 ma"
+                  ],
+                  "evidence_id": "ev-t8-r6"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:shutdown_current-c1",
+                  "parameter_identity": "shutdown_current",
+                  "value": "400",
+                  "value_type": "typ",
+                  "unit": "nA",
+                  "conditions": [
+                    "ven <= 0.4 v",
+                    "vin = 2 v"
+                  ],
+                  "evidence_id": "ev-t8-r8"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:shutdown_current-c2",
+                  "parameter_identity": "shutdown_current",
+                  "value": "1",
+                  "value_type": "typ",
+                  "unit": "μA",
+                  "conditions": [
+                    "ven <= 0.4 v",
+                    "2 v <= vin <= 4.5 v",
+                    "tj = -40°c to +85°c"
+                  ],
+                  "evidence_id": "ev-t8-r9"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:shutdown_current-c3",
+                  "parameter_identity": "shutdown_current",
+                  "value": "2",
+                  "value_type": "max",
+                  "unit": "μA",
+                  "conditions": [
+                    "ven <= 0.4 v",
+                    "2 v <= vin <= 4.5 v",
+                    "tj = -40°c to +85°c"
+                  ],
+                  "evidence_id": "ev-t8-r9"
+                }
+              ],
+              "content_metrics": {
+                "tp": 13,
+                "fp": 0,
+                "fn": 2,
+                "precision": 1.0,
+                "recall": 0.8667,
+                "f1": 0.9286
+              },
+              "micro_f1": 0.0,
+              "macro_f1": 0.0
+            }
+          },
+          "validated": {
+            "reached": true,
+            "prediction_count": 5,
+            "metrics": {
+              "official": {
+                "tp": 0,
+                "fp": 5,
+                "fn": 15,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1": 0.0,
+                "formal_evaluable": true
+              },
+              "diagnostic": {
+                "tp": 0,
+                "fp": 5,
+                "fn": 15,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1": 0.0,
+                "note": "formal coverage complete"
+              },
+              "by_parameter": {
+                "dropout_voltage": {
+                  "gold": 2,
+                  "predictions": 2,
+                  "tp": 0,
+                  "fp": 2,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                },
+                "input_voltage": {
+                  "gold": 4,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 4,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                },
+                "output_current": {
+                  "gold": 2,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                },
+                "output_voltage": {
+                  "gold": 2,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                },
+                "quiescent_current": {
+                  "gold": 2,
+                  "predictions": 0,
+                  "tp": 0,
+                  "fp": 0,
+                  "fn": 2,
+                  "duplicates": 0,
+                  "precision_diagnostic": null,
+                  "recall_diagnostic": 0.0
+                },
+                "shutdown_current": {
+                  "gold": 3,
+                  "predictions": 3,
+                  "tp": 0,
+                  "fp": 3,
+                  "fn": 3,
+                  "duplicates": 0,
+                  "precision_diagnostic": 0.0,
+                  "recall_diagnostic": 0.0
+                }
+              },
+              "field_accuracy": {
+                "identity": {
+                  "linked": 5,
+                  "correct": 5,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 0
+                },
+                "value_type": {
+                  "linked": 5,
+                  "correct": 5,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 7
+                },
+                "value": {
+                  "linked": 5,
+                  "correct": 5,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 0
+                },
+                "unit": {
+                  "linked": 5,
+                  "correct": 5,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 0
+                },
+                "conditions": {
+                  "linked": 5,
+                  "correct": 0,
+                  "accuracy": 0.0,
+                  "ambiguous_keys": 0
+                },
+                "evidence": {
+                  "linked": 5,
+                  "correct": 5,
+                  "accuracy": 1.0,
+                  "ambiguous_keys": 3
+                }
+              },
+              "coverage": [
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "input_voltage",
+                  "source_scope": "table:6",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "output_voltage",
+                  "source_scope": "table:6",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "output_current",
+                  "source_scope": "table:6",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "input_voltage",
+                  "source_scope": "table:8",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "quiescent_current",
+                  "source_scope": "table:8",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "dropout_voltage",
+                  "source_scope": "table:8",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 2,
+                  "expected_scope": "specification",
+                  "split": "test"
+                },
+                {
+                  "document_id": "doc_99b2370e84344870",
+                  "parameter_identity": "shutdown_current",
+                  "source_scope": "table:8",
+                  "status": "complete",
+                  "reason": "G5_CONFIRMED_REVIEW_SCOPE",
+                  "gold_record_count": 3,
+                  "expected_scope": "specification",
+                  "split": "test"
+                }
+              ],
+              "out_of_scope_predictions": [],
+              "missing": [
+                {
+                  "gold_id": "doc_99b2370e84344870:input_voltage:t6:r0:fNone:min",
+                  "parameter_identity": "input_voltage",
+                  "value": "2",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r0",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:input_voltage:t6:r0:fNone:max",
+                  "parameter_identity": "input_voltage",
+                  "value": "5.5",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r0",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:output_voltage:t6:r1:fNone:min",
+                  "parameter_identity": "output_voltage",
+                  "value": "1.2",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r1",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:output_voltage:t6:r1:fNone:max",
+                  "parameter_identity": "output_voltage",
+                  "value": "4.8",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r1",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:output_current:t6:r2:fNone:min",
+                  "parameter_identity": "output_current",
+                  "value": "0",
+                  "value_type": "min",
+                  "unit": "mA",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r2",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:output_current:t6:r2:fNone:max",
+                  "parameter_identity": "output_current",
+                  "value": "300",
+                  "value_type": "max",
+                  "unit": "mA",
+                  "conditions": [
+                    "over operating junction temperature range (unless otherwise noted)(1)"
+                  ],
+                  "evidence_id": "ev-t6-r2",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:input_voltage:t8:r0:fNone:min",
+                  "parameter_identity": "input_voltage",
+                  "value": "2",
+                  "value_type": "min",
+                  "unit": "V",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 10 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r0",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:input_voltage:t8:r0:fNone:max",
+                  "parameter_identity": "input_voltage",
+                  "value": "5.5",
+                  "value_type": "max",
+                  "unit": "V",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 10 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r0",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:quiescent_current:t8:r6:fNone:typ",
+                  "parameter_identity": "quiescent_current",
+                  "value": "35",
+                  "value_type": "typ",
+                  "unit": "μA",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 0 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r6",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:quiescent_current:t8:r6:fNone:max",
+                  "parameter_identity": "quiescent_current",
+                  "value": "55",
+                  "value_type": "max",
+                  "unit": "μA",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 0 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r6",
+                  "reason": "NO_PREDICTION_FOR_PARAMETER"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:dropout_voltage:t8:r4:fNone:typ",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "260",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = 0.98 x vout(nom)",
+                    "iout = 300 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r4",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:dropout_voltage:t8:r4:fNone:max",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "375",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = 0.98 x vout(nom)",
+                    "iout = 300 ma",
+                    "ven = 0.9 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r4",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:shutdown_current:t8:r8:fNone:typ",
+                  "parameter_identity": "shutdown_current",
+                  "value": "400",
+                  "value_type": "typ",
+                  "unit": "nA",
+                  "conditions": [
+                    "vin = 2 v",
+                    "iout = 10 ma",
+                    "ven <= 0.4 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +125°c"
+                  ],
+                  "evidence_id": "ev-t8-r8",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:shutdown_current:t8:r9:fNone:typ",
+                  "parameter_identity": "shutdown_current",
+                  "value": "1",
+                  "value_type": "typ",
+                  "unit": "μA",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 10 ma",
+                    "ven <= 0.4 v",
+                    "2 v <= vin <= 4.5 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +85°c"
+                  ],
+                  "evidence_id": "ev-t8-r9",
+                  "reason": "CONDITION_MISMATCH"
+                },
+                {
+                  "gold_id": "doc_99b2370e84344870:shutdown_current:t8:r9:fNone:max",
+                  "parameter_identity": "shutdown_current",
+                  "value": "2",
+                  "value_type": "max",
+                  "unit": "μA",
+                  "conditions": [
+                    "vin = vout(nom) + 0.5 v or 2 v (whichever is greater)",
+                    "iout = 10 ma",
+                    "ven <= 0.4 v",
+                    "2 v <= vin <= 4.5 v",
+                    "cout = 1 uf",
+                    "tj = -40°c to +85°c"
+                  ],
+                  "evidence_id": "ev-t8-r9",
+                  "reason": "CONDITION_MISMATCH"
+                }
+              ],
+              "extra": [
+                {
+                  "prediction_id": "doc_99b2370e84344870:dropout_voltage-c1",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "260",
+                  "value_type": "typ",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = 0.98 x vout(nom)",
+                    "iout = 300 ma",
+                    "vdo is measured for devices with vout(nom) >=2.35 v"
+                  ],
+                  "evidence_id": "ev-t8-r4"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:dropout_voltage-c2",
+                  "parameter_identity": "dropout_voltage",
+                  "value": "375",
+                  "value_type": "max",
+                  "unit": "mV",
+                  "conditions": [
+                    "vin = 0.98 x vout(nom)",
+                    "iout = 300 ma",
+                    "vdo is measured for devices with vout(nom) >=2.35 v"
+                  ],
+                  "evidence_id": "ev-t8-r4"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:shutdown_current-c1",
+                  "parameter_identity": "shutdown_current",
+                  "value": "400",
+                  "value_type": "typ",
+                  "unit": "nA",
+                  "conditions": [
+                    "ven <= 0.4 v",
+                    "vin = 2 v"
+                  ],
+                  "evidence_id": "ev-t8-r8"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:shutdown_current-c2",
+                  "parameter_identity": "shutdown_current",
+                  "value": "1",
+                  "value_type": "typ",
+                  "unit": "μA",
+                  "conditions": [
+                    "ven <= 0.4 v",
+                    "2 v <= vin <= 4.5 v",
+                    "tj = -40°c to +85°c"
+                  ],
+                  "evidence_id": "ev-t8-r9"
+                },
+                {
+                  "prediction_id": "doc_99b2370e84344870:shutdown_current-c3",
+                  "parameter_identity": "shutdown_current",
+                  "value": "2",
+                  "value_type": "max",
+                  "unit": "μA",
+                  "conditions": [
+                    "ven <= 0.4 v",
+                    "2 v <= vin <= 4.5 v",
+                    "tj = -40°c to +85°c"
+                  ],
+                  "evidence_id": "ev-t8-r9"
+                }
+              ],
+              "content_metrics": {
+                "tp": 5,
+                "fp": 0,
+                "fn": 10,
+                "precision": 1.0,
+                "recall": 0.3333,
+                "f1": 0.5
+              },
+              "micro_f1": 0.0,
+              "macro_f1": 0.0
+            }
+          },
+          "committed": {
+            "reached": false,
+            "reason": "PREDICTION_EXPORT_MISSING: /data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/eval/eval_inputs/tlv702",
+            "metrics": null
+          }
+        }
+      }
+    },
+    "error_ingestion_rate": "not_measured",
+    "ingestion_audited": false
+  },
+  "g4_tps7a02": {
+    "g3_dataset_version": "tps7a02-sixparam-gold-g3-20261205",
+    "g3_freeze_sha256": "d622e926bd83ff07f630f48dd663c37a3c9906433f4945fb4c8d9f7d8004d1a0",
+    "g4_candidate": "tps7a02-sixparam-gold-g4-candidate-20261205",
+    "g4_records": 25,
+    "g4_changed_table7_records": 6,
+    "g4_freeze_status": "not_frozen",
+    "g3_or_g4_modified": false
+  },
+  "tests": {
+    "full_v2_p0": "364 passed",
+    "no_private_fixtures": "236 passed / 128 skipped",
+    "g4_baseline": "360 passed",
+    "new_g5_tests": 4
+  },
+  "constraints": {
+    "agent_prompt_skill_validator_repair_gate_modified_during_runs": false,
+    "gold_exposed_to_agent": false,
+    "hitl_auto_approved": false,
+    "historical_scenes_modified": false,
+    "v1_touched": false,
+    "tag_created": false,
+    "real_llm_api_called": true
+  },
+  "artifacts": {
+    "report": "docs/v2/evaluation/G5_IMPLEMENTATION_REPORT.md",
+    "eval_summary": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/eval/g5_eval_summary.json",
+    "review_result": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/review/review_result.md",
+    "run_root": "/data/data1/sys/jupyter-lab/v2-live-runs/g5-holdout-sixparam-20261206T065935Z",
+    "zip_sha256_file": "/data/data1/sys/jupyter-lab/v2-eval-runs/g5-20261206T054643Z/g5_heldout_acceptance.zip.sha256"
+  }
+}
