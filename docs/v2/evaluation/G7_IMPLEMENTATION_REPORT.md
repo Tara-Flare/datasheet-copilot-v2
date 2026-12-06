@@ -4,6 +4,7 @@
 - 范围：G7 条件装配、测量定义、零值、HITL 分级与四份文档真实六参数最终回归
 - 状态：**G7 业务闭环修复完成；四份文档在同一冻结 Gold / Evaluator 下完成真实回归；无 HITL 阻断；未自动批准，未绕过 Quality Gate。**
 - 约束：未新增 Datasheet、参数或阶段；未扩大六参数范围；未修改冻结 Gold；未覆盖历史 G3/G4/G5/E0–E6 现场；未创建 Tag。
+- 发布整理：G8 发布报告见 `docs/v2/evaluation/G8_RELEASE_REPORT.md`。
 
 ## 1. 最终结论
 
@@ -117,7 +118,24 @@ Commit/Export 实际记录数：TPS7A02 `25`、MCP1700 `10`、SPX3819 `12`、TLV
 - HITL 暂停记录：`0 / 71 = 0%`。
 - Invalid 隔离：`11 / 71 = 15.5%`，不进入 Commit/Export，也不阻断同文档其他记录。
 
-### 4.2 Strict F1
+### 4.2 指标口径
+
+- Gold：冻结 G7 development Gold，62 条记录，4 份文档；schema `ldo-gold/v1`，adapter `eval-adapter/ldo-v1`。
+- Evaluator：`backend/scripts/g7_evaluate_runs.py` + `app/evaluation`（matcher / normalization / coverage / metrics）。G8 发布不修改 Evaluator。
+- Gold manifest SHA256：`db49241e6aea77daaac20004ff765c45dcaa65729729eb4039f3d89afcaab6d5`。
+- 阶段：
+  - Candidate：Agent 输出、未经 Validator/Gate 的候选；
+  - Validated：Validator 状态为 `validated`；
+  - Committed：通过 Quality Gate、写入 SQLite 并导出。
+- Strict：文档/身份、evaluation group、value type、value、完整条件集合、primary evidence 全部匹配。
+- Content：仅要求文档/身份、value type、value、unit 匹配；**不要求 conditions/evidence**。
+- Micro：四份文档全部 TP/FP/FN 汇总后计算 P/R/F1。
+- Macro：按参数分别计算 F1，再对参数做无权重平均；不是按文档平均。
+- 本文 “Strict F1 67.21% / Content F1 98.36%” 均指 **Validated/Committed Micro**。
+- Before：历史预测在同一 G7 Gold / G7 Evaluator 下的 **candidate stage** 复评，不是本次运行。
+- After：本轮真实运行的 Candidate / Validated / Committed 阶段。
+
+### 4.3 Strict F1
 
 | 文档 | Candidate Strict F1 | Validated Strict F1 | Committed Strict F1 |
 |---|---:|---:|---:|
@@ -128,7 +146,7 @@ Commit/Export 实际记录数：TPS7A02 `25`、MCP1700 `10`、SPX3819 `12`、TLV
 | **Micro** | **0.6260** | **0.6721** | **0.6721** |
 | **Macro** | **0.8611** | **0.8611** | **0.8611** |
 
-### 4.3 Content F1
+### 4.4 Content F1
 
 | 文档 | Candidate Content F1 | Validated Content F1 | Committed Content F1 |
 |---|---:|---:|---:|
@@ -146,7 +164,7 @@ validated:  strict 41/19/21 → P 0.6833 / R 0.6613 / F1 0.6721; content F1 0.98
 committed:  strict 41/19/21 → P 0.6833 / R 0.6613 / F1 0.6721; content F1 0.9836
 ```
 
-与 G7 修复前基线相比：
+与 G7 修复前基线相比（Before = 历史预测 candidate stage；After = 本轮 Validated）：
 
 | 指标 | Before | After (Validated) |
 |---|---:|---:|
@@ -157,7 +175,7 @@ committed:  strict 41/19/21 → P 0.6833 / R 0.6613 / F1 0.6721; content F1 0.98
 
 未通过修改 Gold、Evaluator、Gate 阈值或自动批准提高分数。
 
-### 4.4 字段准确率（Validated）
+### 4.5 字段准确率（Validated）
 
 | 文档 | identity | value_type | value | unit | conditions | evidence |
 |---|---:|---:|---:|---:|---:|---:|
@@ -166,7 +184,7 @@ committed:  strict 41/19/21 → P 0.6833 / R 0.6613 / F1 0.6721; content F1 0.98
 | SPX3819 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
 | TLV702 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.846 |
 
-### 4.5 失败与差异说明
+### 4.6 失败与差异说明
 
 - TPS7A02 Strict 0.2400、Content 1.0000：
   - 数值、单位、类型、身份、证据全部正确；
@@ -201,9 +219,11 @@ committed:  strict 41/19/21 → P 0.6833 / R 0.6613 / F1 0.6721; content F1 0.98
 ## 6. 测试
 
 ```text
-Full V2 suite:        329 passed / 2 skipped
-Targeted G7/V2 run:   122 passed
-No private fixtures:  215 passed / 116 deselected
+V2 collected:          331 (329 passed / 2 skipped)
+P0 collected:           47 (47 passed)
+Full V2 + P0:          378 (376 passed / 2 skipped)
+No private fixtures:   262 passed / 116 deselected
+Historical baseline:   377 V2+P0 before the legal-zero regression test
 ```
 
 本轮新增/更新的关键测试：
